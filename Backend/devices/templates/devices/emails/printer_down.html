@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Printer Down Alert</title>
+</head>
+<body style="margin:0;padding:0;background:#faf9f8;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,'Helvetica Neue',sans-serif;">
+
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#faf9f8;padding:32px 16px;">
+  <tr>
+    <td align="center">
+      <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;">
+
+        <!-- ── Header bar ── -->
+        <tr>
+          <td style="background:#0f6cbd;border-radius:8px 8px 0 0;padding:16px 24px;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td>
+                  <span style="display:inline-block;width:32px;height:32px;background:rgba(255,255,255,0.18);border-radius:6px;text-align:center;line-height:32px;font-size:18px;vertical-align:middle;">🖨️</span>
+                  &nbsp;
+                  <span style="color:#ffffff;font-size:15px;font-weight:600;vertical-align:middle;letter-spacing:-0.01em;">Ketepa Print Fleet</span>
+                </td>
+                <td align="right">
+                  <span style="color:rgba(255,255,255,0.75);font-size:12px;">Device Monitor</span>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- ── White card body ── -->
+        <tr>
+          <td style="background:#ffffff;border-left:1px solid #e0e0e0;border-right:1px solid #e0e0e0;padding:28px 24px 20px;">
+
+            <!-- Status badge -->
+            <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:20px;">
+              <tr>
+                <td style="background:#fde7e9;border:1px solid #f1bbbc;border-radius:4px;padding:4px 12px;">
+                  <span style="color:#a4262c;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">&#9679;&nbsp; CRITICAL — Printer Down</span>
+                </td>
+              </tr>
+            </table>
+
+            <!-- Headline -->
+            <p style="margin:0 0 6px;font-size:22px;font-weight:600;color:#242424;letter-spacing:-0.01em;">{{ printer_name }}</p>
+            <p style="margin:0 0 24px;font-size:13px;color:#616161;">{{ ip }}</p>
+
+            <!-- Divider -->
+            <hr style="border:none;border-top:1px solid #f0f0f0;margin:0 0 20px;">
+
+            <!-- Detail rows -->
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;color:#616161;width:160px;">IP Address</td>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;font-weight:500;color:#242424;">{{ ip }}</td>
+              </tr>
+              <tr>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;color:#616161;">Status</td>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;">
+                  <span style="background:#fde7e9;color:#a4262c;font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;border:1px solid #f1bbbc;">Unreachable</span>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;color:#616161;">Downtime</td>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;font-weight:500;color:#242424;">{{ elapsed_seconds|floatformat:0 }} seconds</td>
+              </tr>
+              <tr>
+                <td style="padding:9px 0;font-size:12px;color:#616161;">Detected at</td>
+                <td style="padding:9px 0;font-size:12px;font-weight:500;color:#242424;">{{ detected_at }}</td>
+              </tr>
+            </table>
+
+            <!-- Alert box -->
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;">
+              <tr>
+                <td style="background:#fde7e9;border:1px solid #f1bbbc;border-left:3px solid #a4262c;border-radius:4px;padding:12px 16px;">
+                  <p style="margin:0;font-size:13px;color:#a4262c;font-weight:600;">Action required</p>
+                  <p style="margin:4px 0 0;font-size:12px;color:#a4262c;opacity:0.85;">Please check the device's power, network connection, and physical status. Investigate immediately to restore service.</p>
+                </td>
+              </tr>
+            </table>
+
+          </td>
+        </tr>
+
+        <!-- ── Footer ── -->
+        <tr>
+          <td style="background:#fafafa;border:1px solid #e0e0e0;border-top:none;border-radius:0 0 8px 8px;padding:14px 24px;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="font-size:11px;color:#616161;">Ketepa Print Fleet Monitor &mdash; automated alert</td>
+                <td align="right" style="font-size:11px;color:#bdbdbd;">Do not reply to this email</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+
+</body>
+</html>

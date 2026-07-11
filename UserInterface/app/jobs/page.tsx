@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { IconChevronRight } from '@/components/ui/Icons'
 import { JobsClient }        from '@/components/pages/JobsClient'
 import { api }               from '@/lib/api'

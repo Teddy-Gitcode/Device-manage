@@ -181,15 +181,17 @@ CORS_ALLOWED_ORIGINS = [
 CORS_ALLOW_CREDENTIALS = True
 
 # ============================================================
-# Email Alerts (Mailtrap via django-anymail)
+# Email Alerts (Gmail SMTP)
+# Requires a Google account with 2FA enabled and an App Password
+# generated at https://myaccount.google.com/apppasswords
 # ============================================================
-INSTALLED_APPS += ['anymail']
-
-ANYMAIL = {
-    "MAILTRAP_API_TOKEN": os.environ.get("MAILTRAP_API_TOKEN", ""),
-}
-EMAIL_BACKEND = "anymail.backends.mailtrap.EmailBackend"
-DEFAULT_FROM_EMAIL = os.environ.get("ALERT_FROM_EMAIL", "hello@demomailtrap.co")
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.environ.get("ALERT_FROM_EMAIL", EMAIL_HOST_USER)
 
 # Comma-separated list of emails to receive alerts, e.g. "noc@company.com,admin@company.com"
 ALERT_EMAIL_RECIPIENTS = [

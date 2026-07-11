@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { IconChevronRight } from '@/components/ui/Icons'
 import { DevicesClient }    from '@/components/pages/DevicesClient'
 import { DevicesActions }   from '@/components/pages/DevicesActions'

@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import Link from 'next/link'
 import { IconChevronRight, IconAlertCircle } from '@/components/ui/Icons'
 import { AnimatedNumber }       from '@/components/ui/AnimatedNumber'

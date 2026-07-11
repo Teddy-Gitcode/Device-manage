@@ -10,6 +10,7 @@ from .views import (
     PrinterDailyStatViewSet,
     ConsumableViewSet,
     PrintJobViewSet,
+    AlertConfigView,
     dashboard_view,
     printer_detail_view,
     printer_list_partial,
@@ -25,4 +26,5 @@ router.register(r"print-jobs",  PrintJobViewSet,       basename="printjob")
 
 urlpatterns = [
     path("", include(router.urls)),
+    path("settings/alert/", AlertConfigView.as_view(), name="alert-config"),
 ]

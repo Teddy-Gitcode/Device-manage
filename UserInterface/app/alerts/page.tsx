@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { IconChevronRight } from '@/components/ui/Icons'
 import { AlertFeed }         from '@/components/dashboard/AlertFeed'
 import { api }               from '@/lib/api'

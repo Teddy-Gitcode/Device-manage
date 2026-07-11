@@ -1,11 +1,11 @@
-import { IconChevronRight, IconWifi, IconBell, IconDatabase, IconCpu, IconUser } from '@/components/ui/Icons'
-import { ProfileSection } from '@/components/settings/ProfileSection'
+import { IconChevronRight, IconWifi, IconDatabase, IconCpu, IconUser } from '@/components/ui/Icons'
+import { ProfileSection }   from '@/components/settings/ProfileSection'
+import { AlertConfigCard }  from '@/components/settings/AlertConfigCard'
 
 const SECTION_ICON: Record<string, React.ElementType> = {
-  'Discovery & polling':    IconWifi,
-  'Alerts & notifications': IconBell,
-  'Data retention':         IconDatabase,
-  'System':                 IconCpu,
+  'Discovery & polling': IconWifi,
+  'Data retention':      IconDatabase,
+  'System':              IconCpu,
 }
 
 export default function SettingsPage() {
@@ -18,16 +18,6 @@ export default function SettingsPage() {
         { label: 'Subnet prefix',          value: '192.168.x.x', desc: 'Address range scanned during discovery' },
         { label: 'SNMP community string',  value: '••••••••',    desc: 'Shared secret for SNMP v2c' },
         { label: 'Poll concurrency limit', value: '10',          desc: 'Max simultaneous SNMP connections' },
-      ],
-    },
-    {
-      title: 'Alerts & notifications',
-      rows: [
-        { label: 'Alert recipients',    value: 'lonewalker634@gmail.com', desc: 'Comma-separated email addresses' },
-        { label: 'From address',        value: 'alerts@ketepa.co.ke',     desc: 'Sender for all alert emails' },
-        { label: 'Low toner threshold', value: '10%',                     desc: 'Trigger alert when toner drops below this' },
-        { label: 'Down alert cool-off', value: '60 seconds',              desc: 'Minimum time before re-alerting for same device' },
-        { label: 'Email backend',       value: 'Mailtrap (sandbox)',      desc: 'Switch to Gmail SMTP for live delivery' },
       ],
     },
     {
@@ -75,7 +65,56 @@ export default function SettingsPage() {
           </span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 24 }}>
-          {sections.map((sec, si) => {
+          {/* Discovery card first */}
+          {sections.slice(0, 1).map((sec, si) => {
+            const SIcon = SECTION_ICON[sec.title]
+            return (
+              <div className="card stagger" key={sec.title} style={{ padding: '14px 16px', '--i': si + 2 } as React.CSSProperties}>
+                <div className="card-head">
+                  <div className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    {SIcon && <SIcon size={14} />}
+                    {sec.title}
+                  </div>
+                </div>
+                {sec.rows.map(row => (
+                  <div
+                    key={row.label}
+                    style={{
+                      display: 'flex', alignItems: 'flex-start', gap: 16,
+                      padding: '10px 0', borderBottom: '1px solid var(--neutral-stroke-divider)',
+                    }}
+                  >
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 13, fontWeight: 500 }}>{row.label}</div>
+                      {row.desc && (
+                        <div style={{ fontSize: 11, color: 'var(--neutral-fg-3)', marginTop: 2 }}>{row.desc}</div>
+                      )}
+                    </div>
+                    <div style={{ flexShrink: 0 }}>
+                      <input
+                        defaultValue={row.value}
+                        style={{
+                          height: 28, padding: '0 10px', fontSize: 12,
+                          border: '1px solid var(--neutral-stroke-1)',
+                          borderRadius: 'var(--radius-control)',
+                          background: 'var(--neutral-bg-2)',
+                          color: 'var(--neutral-fg-1)',
+                          outline: 'none',
+                          minWidth: 180,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          })}
+
+          {/* Editable alerts card */}
+          <AlertConfigCard />
+
+          {/* Remaining static cards */}
+          {sections.slice(1).map((sec, si) => {
             const SIcon = SECTION_ICON[sec.title]
             return (
               <div className="card stagger" key={sec.title} style={{ padding: '14px 16px', '--i': si + 2 } as React.CSSProperties}>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Low Supply Alert</title>
+</head>
+<body style="margin:0;padding:0;background:#faf9f8;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,'Helvetica Neue',sans-serif;">
+
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#faf9f8;padding:32px 16px;">
+  <tr>
+    <td align="center">
+      <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;">
+
+        <!-- ── Header bar ── -->
+        <tr>
+          <td style="background:#0f6cbd;border-radius:8px 8px 0 0;padding:16px 24px;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td>
+                  <span style="display:inline-block;width:32px;height:32px;background:rgba(255,255,255,0.18);border-radius:6px;text-align:center;line-height:32px;font-size:18px;vertical-align:middle;">🖨️</span>
+                  &nbsp;
+                  <span style="color:#ffffff;font-size:15px;font-weight:600;vertical-align:middle;letter-spacing:-0.01em;">Ketepa Print Fleet</span>
+                </td>
+                <td align="right">
+                  <span style="color:rgba(255,255,255,0.75);font-size:12px;">Device Monitor</span>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- ── White card body ── -->
+        <tr>
+          <td style="background:#ffffff;border-left:1px solid #e0e0e0;border-right:1px solid #e0e0e0;padding:28px 24px 20px;">
+
+            <!-- Status badge -->
+            <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:20px;">
+              <tr>
+                <td style="background:#fff4ce;border:1px solid #fdcfb4;border-radius:4px;padding:4px 12px;">
+                  <span style="color:#835c00;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">&#9679;&nbsp; WARNING — Low Supply</span>
+                </td>
+              </tr>
+            </table>
+
+            <!-- Headline -->
+            <p style="margin:0 0 6px;font-size:22px;font-weight:600;color:#242424;letter-spacing:-0.01em;">{{ printer_name }}</p>
+            <p style="margin:0 0 24px;font-size:13px;color:#616161;">{{ ip }}</p>
+
+            <!-- Divider -->
+            <hr style="border:none;border-top:1px solid #f0f0f0;margin:0 0 20px;">
+
+            <!-- Detail rows -->
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;color:#616161;width:160px;">IP Address</td>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;font-weight:500;color:#242424;">{{ ip }}</td>
+              </tr>
+              <tr>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;color:#616161;">Supply name</td>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;font-weight:600;color:#242424;font-family:'Courier New',Courier,monospace;">{{ supply_name }}</td>
+              </tr>
+              <tr>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;color:#616161;">Current level</td>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;">
+                  <span style="background:#fff4ce;color:#835c00;font-size:12px;font-weight:700;padding:2px 10px;border-radius:4px;border:1px solid #fdcfb4;">{{ level_percent }}%</span>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;color:#616161;">Alert threshold</td>
+                <td style="padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:12px;font-weight:500;color:#242424;">{{ threshold }}%</td>
+              </tr>
+              <tr>
+                <td style="padding:9px 0;font-size:12px;color:#616161;">Detected at</td>
+                <td style="padding:9px 0;font-size:12px;font-weight:500;color:#242424;">{{ detected_at }}</td>
+              </tr>
+            </table>
+
+            <!-- Toner level bar -->
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;margin-bottom:4px;">
+              <tr>
+                <td style="font-size:11px;color:#616161;padding-bottom:6px;">Supply level</td>
+                <td align="right" style="font-size:11px;font-weight:700;color:{% if level_percent <= 5 %}#a4262c{% else %}#835c00{% endif %};padding-bottom:6px;">{{ level_percent }}%</td>
+              </tr>
+              <tr>
+                <td colspan="2">
+                  <!-- Track -->
+                  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0f0f0;border-radius:4px;height:10px;">
+                    <tr>
+                      <td style="width:{{ level_percent }}%;background:{% if level_percent <= 5 %}#a4262c{% else %}#f7c948{% endif %};border-radius:4px;height:10px;"></td>
+                      <td></td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:6px 0 0;font-size:10px;color:#bdbdbd;text-align:right;">Threshold: {{ threshold }}%</p>
+
+            <!-- Alert box -->
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;">
+              <tr>
+                <td style="background:#fff4ce;border:1px solid #fdcfb4;border-left:3px solid #835c00;border-radius:4px;padding:12px 16px;">
+                  <p style="margin:0;font-size:13px;color:#835c00;font-weight:600;">Action recommended</p>
+                  <p style="margin:4px 0 0;font-size:12px;color:#835c00;opacity:0.85;">Please arrange a replacement cartridge for <strong>{{ printer_name }}</strong>. Supply <strong>{{ supply_name }}</strong> is at {{ level_percent }}% and may run out soon.</p>
+                </td>
+              </tr>
+            </table>
+
+          </td>
+        </tr>
+
+        <!-- ── Footer ── -->
+        <tr>
+          <td style="background:#fafafa;border:1px solid #e0e0e0;border-top:none;border-radius:0 0 8px 8px;padding:14px 24px;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="font-size:11px;color:#616161;">Ketepa Print Fleet Monitor &mdash; automated alert</td>
+                <td align="right" style="font-size:11px;color:#bdbdbd;">Do not reply to this email</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+
+</body>
+</html>

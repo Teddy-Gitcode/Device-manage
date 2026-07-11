@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  IconRefresh, IconPlus, IconX, IconCheck, IconActivity,
+  IconRefresh, IconPlus, IconX, IconCheck, IconActivity, IconPrinter,
 } from '@/components/ui/Icons'
 import { AddDeviceModal } from '@/components/devices/AddDeviceModal'
 
@@ -79,6 +79,7 @@ export function DevicesActions() {
 
   const [pollState,     setPollState]     = useState<BtnState>('idle')
   const [discoverState, setDiscoverState] = useState<BtnState>('idle')
+  const [testState,     setTestState]     = useState<BtnState>('idle')
   const [addOpen,       setAddOpen]       = useState(false)
   const [toast,         setToast]         = useState<Toast>(null)
 
@@ -106,6 +107,27 @@ export function DevicesActions() {
     setTimeout(() => setPollState('idle'), 2500)
   }
 
+  async function handleTestAll() {
+    if (testState === 'loading') return
+    if (!window.confirm('Send a test page to ALL active printers?')) return
+    setTestState('loading')
+    try {
+      const res  = await fetch('/api/devices/test-page-all', { method: 'POST' })
+      const data = await res.json()
+      if (res.ok) {
+        setTestState('done')
+        showToast(`Test page sent to ${data.sent}/${data.total} printers`, true)
+      } else {
+        setTestState('error')
+        showToast('Test print failed — check backend logs', false)
+      }
+    } catch {
+      setTestState('error')
+      showToast('Network error', false)
+    }
+    setTimeout(() => setTestState('idle'), 3000)
+  }
+
   async function handleDiscover() {
     if (discoverState === 'loading') return
     setDiscoverState('loading')
@@ -130,6 +152,23 @@ export function DevicesActions() {
       <div style={{ display: 'flex', gap: 8 }}>
         <DiscoverBtn state={discoverState} onClick={handleDiscover} />
         <PollBtn     state={pollState}     onClick={handlePoll} />
+        <button
+          className="btn secondary"
+          onClick={handleTestAll}
+          disabled={testState === 'loading'}
+          style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+        >
+          <IconPrinter
+            size={13}
+            style={{
+              color: testState === 'done'  ? 'var(--status-success-fg)'
+                   : testState === 'error' ? 'var(--status-danger-fg)'
+                   : undefined,
+              transition: 'color 0.2s',
+            }}
+          />
+          {testState === 'loading' ? 'Printing…' : testState === 'done' ? 'Sent!' : 'Test print all'}
+        </button>
         <button
           className="btn primary"
           onClick={() => setAddOpen(true)}

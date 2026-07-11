@@ -399,3 +399,34 @@ class PrintJob(models.Model):
 
     def __str__(self):
         return f"{self.username} → {self.printer_name} ({self.pages}pp)"
+
+
+class AlertConfig(models.Model):
+    """Singleton row (pk=1) storing alert settings editable from the UI."""
+    recipients            = models.TextField(default='', blank=True)
+    low_toner_threshold   = models.PositiveIntegerField(default=10)
+    from_email            = models.CharField(max_length=255, default='', blank=True)
+    smtp_user             = models.CharField(max_length=255, default='', blank=True)
+    smtp_password         = models.CharField(max_length=255, default='', blank=True)
+
+    class Meta:
+        verbose_name = 'Alert configuration'
+
+    @classmethod
+    def get(cls):
+        from django.conf import settings as s
+        obj, created = cls.objects.get_or_create(pk=1)
+        if created:
+            obj.recipients          = ','.join(getattr(s, 'ALERT_EMAIL_RECIPIENTS', []))
+            obj.low_toner_threshold = getattr(s, 'ALERT_LOW_TONER_THRESHOLD', 10)
+            obj.from_email          = getattr(s, 'DEFAULT_FROM_EMAIL', '')
+            obj.smtp_user           = getattr(s, 'EMAIL_HOST_USER', '')
+            obj.smtp_password       = getattr(s, 'EMAIL_HOST_PASSWORD', '')
+            obj.save()
+        return obj
+
+    def recipient_list(self):
+        return [e.strip() for e in self.recipients.split(',') if e.strip()]
+
+    def __str__(self):
+        return 'Alert configuration'

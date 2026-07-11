@@ -69,7 +69,10 @@
       "Bash(tasklist /FI \"PID eq 26052\")",
       "PowerShell(Get-ChildItem \"C:\\\\Users\\\\lonew\\\\Documents\\\\enterprise\\\\Device-manage\\\\Backend\\\\\" -Recurse | Where-Object { $_.Name -eq \"models.py\" -or $_.Name -eq \"serializers.py\" -or $_.Name -eq \"views.py\" } | Select-Object FullName)",
       "PowerShell(Get-ChildItem \"C:\\\\Users\\\\lonew\\\\Documents\\\\enterprise\\\\Device-manage\\\\Backend\\\\devices\\\\migrations\\\\\" -File | Where-Object { $_.Name -ne \"__pycache__\" } | Select-Object -ExpandProperty Name | Sort-Object)",
-      "Bash(docker restart *)"
+      "Bash(docker restart *)",
+      "Bash(grep -E \"^\\\\.env$|^\\\\.env\\\\s|^/\\\\.env\" .gitignore)",
+      "Bash(docker compose build *)",
+      "Bash(docker compose up *)"
     ]
   }
 }

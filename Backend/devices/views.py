@@ -2,19 +2,23 @@
 Django REST Framework API views for the devices app.
 Implements Google SRE Four Golden Signals API.
 """
+import socket
+import threading
+from datetime import datetime, timedelta
+
 from django.contrib.auth import authenticate
 from django.db.models import Avg, Count, OuterRef, Prefetch, Subquery, Sum, Q
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
-from datetime import timedelta
 from rest_framework import viewsets, filters, status
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from django.contrib.auth.models import User
-from .models import Printer, PrinterLog, PrinterDailyStat, Consumable, SupplyLevel, UserProfile, PrintJob
+from .models import Printer, PrinterLog, PrinterDailyStat, Consumable, SupplyLevel, UserProfile, PrintJob, AlertConfig
 from .serializers import (
     PrinterSerializer,
     PrinterLogSerializer,
@@ -22,8 +26,40 @@ from .serializers import (
     ConsumableSerializer,
     PrintJobSerializer,
 )
-from .tasks import discover_printers, poll_all_active_printers
+from .tasks import discover_printers, poll_all_active_printers, force_refresh_printer
 from .permissions import IsViewer, IsOperator, IsAdminRole, user_role
+
+
+def _send_test_page(ip: str, printer_name: str, port: int = 9100, timeout: int = 8):
+    """
+    Send a minimal PCL test page to a printer via raw TCP (JetDirect port 9100).
+    Returns (success: bool, message: str).
+    """
+    now = datetime.now().strftime('%d %b %Y  %H:%M:%S')
+    text = (
+        "\n\n\n"
+        "  ================================================\n"
+        "  KETEPA PRINT FLEET MONITOR\n"
+        "  ================================================\n"
+        "\n"
+        "  TEST PAGE\n"
+        "\n"
+        f"  Printer  : {printer_name}\n"
+        f"  IP       : {ip}\n"
+        f"  Printed  : {now}\n"
+        "\n"
+        "  If you can read this, the printer is\n"
+        "  functioning correctly.\n"
+        "\n\n\n\n"
+    )
+    # \x1bE = PCL reset, \x0C = form feed (page eject)
+    payload = b"\x1bE" + text.encode("ascii", errors="replace") + b"\x0C\x1bE"
+    try:
+        with socket.create_connection((ip, port), timeout=timeout) as sock:
+            sock.sendall(payload)
+        return True, f"Test page sent to {printer_name} ({ip})"
+    except OSError as e:
+        return False, f"Could not reach {printer_name} ({ip}:{port}): {e}"
 
 
 class PrinterViewSet(viewsets.ModelViewSet):
@@ -36,7 +72,7 @@ class PrinterViewSet(viewsets.ModelViewSet):
     permission_classes = [IsViewer]
 
     def get_permissions(self):
-        if self.action in ('create', 'partial_update', 'update', 'discover', 'poll'):
+        if self.action in ('create', 'partial_update', 'update', 'discover', 'poll', 'refresh'):
             return [IsOperator()]
         if self.action == 'destroy':
             return [IsAdminRole()]
@@ -102,6 +138,51 @@ class PrinterViewSet(viewsets.ModelViewSet):
             {"status": "started", "message": "Polling in progress.", "task_id": str(task.id)},
             status=status.HTTP_202_ACCEPTED,
         )
+
+    @action(detail=True, methods=["post"], url_path="refresh")
+    def refresh(self, request, pk=None):
+        """Force an immediate supply/toner walk for a single printer, bypassing the 30-min cooldown."""
+        printer = self.get_object()
+        task = force_refresh_printer.delay(printer.id)
+        return Response(
+            {"status": "started", "message": f"Refreshing {printer.name}…", "task_id": str(task.id)},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+    @action(detail=True, methods=["post"], url_path="test-page")
+    def test_page(self, request, pk=None):
+        """Send a PCL test page to a single printer via raw TCP port 9100."""
+        printer = self.get_object()
+        ok, msg = _send_test_page(printer.ip_address, printer.name)
+        if ok:
+            return Response({"status": "sent", "message": msg})
+        return Response({"status": "error", "message": msg}, status=status.HTTP_502_BAD_GATEWAY)
+
+    @action(detail=False, methods=["post"], url_path="test-page-all")
+    def test_page_all(self, request):
+        """Send a PCL test page to all active printers (non-blocking, threaded)."""
+        printers = Printer.objects.filter(active=True).values_list("ip_address", "name")
+        results = {}
+
+        def _send(ip, name):
+            ok, msg = _send_test_page(ip, name)
+            results[ip] = {"ok": ok, "message": msg}
+
+        threads = [threading.Thread(target=_send, args=(ip, name), daemon=True) for ip, name in printers]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=12)
+
+        sent  = sum(1 for r in results.values() if r["ok"])
+        total = len(results)
+        return Response({
+            "status":  "done",
+            "sent":    sent,
+            "failed":  total - sent,
+            "total":   total,
+            "results": results,
+        })
 
     @action(detail=False, methods=["get"], url_path="sre-signals")
     def sre_signals(self, request):
@@ -867,3 +948,38 @@ class PrintJobViewSet(viewsets.ModelViewSet):
                 'last_seen':    None,
             })
         return Response(results)
+
+
+class AlertConfigView(APIView):
+    """GET/PATCH the singleton alert configuration (recipients + threshold)."""
+    permission_classes = [IsAuthenticated]
+
+    def _serialize(self, config):
+        return {
+            'recipients':          config.recipients,
+            'low_toner_threshold': config.low_toner_threshold,
+            'from_email':          config.from_email,
+            'smtp_user':           config.smtp_user,
+            'smtp_password_set':   bool(config.smtp_password),  # never return the real password
+        }
+
+    def get(self, request):
+        return Response(self._serialize(AlertConfig.get()))
+
+    def patch(self, request):
+        config = AlertConfig.get()
+        if 'recipients' in request.data:
+            config.recipients = request.data['recipients'].strip()
+        if 'low_toner_threshold' in request.data:
+            try:
+                config.low_toner_threshold = int(request.data['low_toner_threshold'])
+            except (ValueError, TypeError):
+                return Response({'error': 'low_toner_threshold must be an integer'}, status=400)
+        if 'from_email' in request.data:
+            config.from_email = request.data['from_email'].strip()
+        if 'smtp_user' in request.data:
+            config.smtp_user = request.data['smtp_user'].strip()
+        if 'smtp_password' in request.data and request.data['smtp_password']:
+            config.smtp_password = request.data['smtp_password']
+        config.save()
+        return Response(self._serialize(config))

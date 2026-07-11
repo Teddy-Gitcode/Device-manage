@@ -33,5 +33,4 @@ whitenoise>=6.5,<7
 requests>=2.31,<3
 python-dotenv>=1.0,<2
 
-# Email alerts (Mailtrap via anymail)
-django-anymail>=10,<13
+# Email alerts use Django's built-in SMTP backend (Gmail) — no extra dep needed

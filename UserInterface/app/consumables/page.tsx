@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { IconChevronRight }     from '@/components/ui/Icons'
 import { AnimatedNumber }        from '@/components/ui/AnimatedNumber'
 import { api }                   from '@/lib/api'

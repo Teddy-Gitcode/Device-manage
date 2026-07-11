@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { IconChevronRight, IconFile, IconDownload } from '@/components/ui/Icons'
 import { api } from '@/lib/api'
 import { normalizeDevices } from '@/lib/normalize'

@@ -417,7 +417,7 @@ def discover_printers(self) -> str:
 # POLLING TASK
 # ============================================================================
 
-async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer) -> Dict:
+async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_supply_walk: bool = False) -> Dict:
     """
     Poll a single printer via SNMP and update database.
     
@@ -832,15 +832,18 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer) -> Dic
 
     do_supply_walk = False
     if log is not None:
-        def _should_do_supply_walk():
-            recent = timezone.now() - timezone.timedelta(seconds=SUPPLY_POLL_INTERVAL_SECONDS)
-            has_recent = PrinterLog.objects.filter(
-                printer=printer
-            ).exclude(pk=log.id).filter(
-                supplies__isnull=False
-            ).filter(timestamp__gte=recent).exists()
-            return not has_recent
-        do_supply_walk = await sync_to_async(_should_do_supply_walk)()
+        if force_supply_walk:
+            do_supply_walk = True
+        else:
+            def _should_do_supply_walk():
+                recent = timezone.now() - timezone.timedelta(seconds=SUPPLY_POLL_INTERVAL_SECONDS)
+                has_recent = PrinterLog.objects.filter(
+                    printer=printer
+                ).exclude(pk=log.id).filter(
+                    supplies__isnull=False
+                ).filter(timestamp__gte=recent).exists()
+                return not has_recent
+            do_supply_walk = await sync_to_async(_should_do_supply_walk)()
 
     if do_supply_walk and log is not None:
         try:
@@ -1177,42 +1180,63 @@ def poll_all_active_printers(self) -> str:
 def poll_single_printer_by_ip(ip_address: str) -> str:
     """
     Celery task: Poll a single printer by IP address (on-demand).
-    
-    Useful for:
-    - Manual refresh from admin panel
-    - Testing new printers
-    - Troubleshooting specific devices
-    
-    Args:
-        ip_address: IP address of printer to poll
-    
-    Returns:
-        Success message with poll result
     """
     logger.info(f"On-demand poll requested for {ip_address}")
-    
+
     try:
         printer = Printer.objects.get(ip_address=ip_address)
     except Printer.DoesNotExist:
         message = f"Printer with IP {ip_address} not found in database"
         logger.error(message)
         return message
-    
+
     try:
         snmp_engine = SnmpEngine()
         result = asyncio.run(_poll_single_printer(snmp_engine, printer))
         snmp_engine.close_dispatcher()
-        
+
         if result["success"]:
             message = f"Successfully polled {ip_address}: {result['status']} ({result['latency_ms']}ms)"
         else:
             message = f"Failed to poll {ip_address}: {result.get('error', 'Unknown error')}"
-        
+
         logger.info(message)
         return message
-        
+
     except Exception as e:
         message = f"Error polling {ip_address}: {e}"
+        logger.exception(message)
+        return message
+
+
+@shared_task(name="devices.force_refresh_printer")
+def force_refresh_printer(printer_id: int) -> str:
+    """
+    Celery task: Immediately poll a single printer and force a fresh supply/toner walk,
+    bypassing the 30-minute cooldown. Use when a toner/consumable is replaced.
+    """
+    logger.info(f"Force refresh requested for printer id={printer_id}")
+
+    try:
+        printer = Printer.objects.get(pk=printer_id)
+    except Printer.DoesNotExist:
+        return f"Printer id={printer_id} not found"
+
+    try:
+        snmp_engine = SnmpEngine()
+        result = asyncio.run(_poll_single_printer(snmp_engine, printer, force_supply_walk=True))
+        snmp_engine.close_dispatcher()
+
+        if result["success"]:
+            message = f"Force refresh done for {printer.ip_address}: {result['status']} ({result['latency_ms']}ms)"
+        else:
+            message = f"Force refresh failed for {printer.ip_address}: {result.get('error', 'Unknown error')}"
+
+        logger.info(message)
+        return message
+
+    except Exception as e:
+        message = f"Error during force refresh for printer id={printer_id}: {e}"
         logger.exception(message)
         return message
 

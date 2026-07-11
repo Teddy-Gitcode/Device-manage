@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { IconRefresh, IconEdit, IconTrash, IconCheck, IconX } from '@/components/ui/Icons'
+import { IconRefresh, IconEdit, IconTrash, IconCheck, IconX, IconPrinter } from '@/components/ui/Icons'
 import { EditDeviceModal } from './EditDeviceModal'
 import type { Device } from '@/lib/types'
 
@@ -11,7 +11,8 @@ export function DeviceDetailActions({ device }: { device: Device }) {
   const router = useRouter()
 
   const [editOpen,    setEditOpen]    = useState(false)
-  const [polling,     setPolling]     = useState(false)
+  const [refreshing,  setRefreshing]  = useState(false)
+  const [testing,     setTesting]     = useState(false)
   const [toast,       setToast]       = useState<Toast>(null)
 
   function showToast(msg: string, ok: boolean) {
@@ -19,21 +20,39 @@ export function DeviceDetailActions({ device }: { device: Device }) {
     setTimeout(() => setToast(null), 3500)
   }
 
-  async function handlePoll() {
-    if (polling) return
-    setPolling(true)
+  async function handleRefresh() {
+    if (refreshing) return
+    setRefreshing(true)
     try {
-      const res = await fetch('/api/devices/poll', { method: 'POST' })
+      const res = await fetch(`/api/devices/${device.id}/refresh`, { method: 'POST' })
       if (res.ok) {
-        showToast('Polling started — page will refresh in a moment', true)
-        setTimeout(() => router.refresh(), 4000)
+        showToast('Refreshing toner & supply levels — updating in ~10s', true)
+        setTimeout(() => router.refresh(), 10000)
       } else {
-        showToast('Poll failed — check backend logs', false)
+        showToast('Refresh failed — check backend logs', false)
       }
     } catch {
       showToast('Network error', false)
     }
-    setPolling(false)
+    setRefreshing(false)
+  }
+
+  async function handleTestPage() {
+    if (testing) return
+    if (!window.confirm(`Send a test page to "${device.name}"?`)) return
+    setTesting(true)
+    try {
+      const res  = await fetch(`/api/devices/${device.id}/test-page`, { method: 'POST' })
+      const data = await res.json()
+      if (res.ok) {
+        showToast(data.message ?? 'Test page sent', true)
+      } else {
+        showToast(data.message ?? 'Test print failed', false)
+      }
+    } catch {
+      showToast('Network error', false)
+    }
+    setTesting(false)
   }
 
   return (
@@ -42,11 +61,21 @@ export function DeviceDetailActions({ device }: { device: Device }) {
         <button
           className="btn secondary small"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-          onClick={handlePoll}
-          disabled={polling}
+          onClick={handleRefresh}
+          disabled={refreshing}
+          title="Force an immediate toner & supply read from the printer"
         >
-          <IconRefresh size={13} style={{ animation: polling ? 'spin 0.75s linear infinite' : undefined }} />
-          {polling ? 'Polling…' : 'Poll now'}
+          <IconRefresh size={13} style={{ animation: refreshing ? 'spin 0.75s linear infinite' : undefined }} />
+          {refreshing ? 'Refreshing…' : 'Refresh toner'}
+        </button>
+        <button
+          className="btn secondary small"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+          onClick={handleTestPage}
+          disabled={testing}
+        >
+          <IconPrinter size={13} style={{ animation: testing ? 'pulse 1s ease-in-out infinite' : undefined }} />
+          {testing ? 'Printing…' : 'Test print'}
         </button>
         <button
           className="btn secondary small"
