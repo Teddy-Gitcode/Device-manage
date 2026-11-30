@@ -246,6 +246,9 @@ def senml_pack(printer: Printer, now: float) -> List[dict]:
     add("latency", "ms", printer.last_latency_ms)
     add("min_supply", "%", printer.min_supply_percent)
     add("jam_total", "count", printer.last_known_jam_total)
+    # Constant 100 so supply bar charts can pin their y-axis to 0-100 % (the UI auto-scales to the
+    # tallest bar otherwise, which makes 11 % look full). Dashboards draw it as an invisible bar.
+    add("axis_max", "%", 100)
     # Short, stable names so dashboards can target e.g. "toner_black" on every printer.
     # Record names must be unique within a pack: Timescale's key is (time, publisher, name).
     seen: Dict[str, int] = {}
