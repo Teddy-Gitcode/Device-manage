@@ -222,7 +222,7 @@ async def _get_snmp_value(
             return None
         
         if var_binds:
-            return str(var_binds[0][1])
+            return str(var_binds[0][1]).replace("\x00", "")  # Postgres rejects NUL
         
     except asyncio.TimeoutError:
         logger.warning(f"SNMP timeout for {ip} OID {oid} after {timeout}s")
@@ -270,7 +270,7 @@ async def _walk_snmp_table(
             
             for var_bind in var_binds:
                 oid_str = str(var_bind[0])
-                value = str(var_bind[1])
+                value = str(var_bind[1]).replace("\x00", "")  # Postgres rejects NUL
                 results.append((oid_str, value))
         
     except Exception as e:
