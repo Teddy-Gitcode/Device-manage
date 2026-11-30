@@ -48,8 +48,11 @@ MG_PASSWORD=...                  # Magistrala admin password
 The `devices.sync_magistrala` task runs every 30 s: it creates the workspace, the
 `printer-telemetry` channel, the storage rule and one device per printer, then publishes each
 printer's state as SenML. Metric names: `online`, `status`, `health`, `page_count`, `latency`,
-`toner_black|cyan|magenta|yellow`, `waste_toner`, `maintenance_kit`, and `axis_max` (constant
-100, used by dashboards to keep charts on a 0-100 % scale).
+`toner_black|cyan|magenta|yellow`, `waste_toner`, `maintenance_kit`, `errors` (comma-separated
+conditions the printer reports, e.g. `low_paper,service_requested`, or `none`), `error_count`,
+the Kyocera lifetime counters `pages_printed`, `pages_copied`, `pages_faxed`, `pages_mono`,
+`pages_color` and `scans_total`, and `axis_max` (constant 100, used by dashboards to keep charts
+on a 0-100 % scale).
 
 ## UI skin
 

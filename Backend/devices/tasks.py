@@ -82,7 +82,23 @@ class PrinterOIDs:
     INPUT_NAME = "1.3.6.1.2.1.43.8.2.1.13"             # prtInputName
     INPUT_CAPACITY = "1.3.6.1.2.1.43.8.2.1.9"          # prtInputMaxCapacity
     INPUT_CURRENT = "1.3.6.1.2.1.43.8.2.1.10"          # prtInputCurrentLevel
-    INPUT_STATUS = "1.3.6.1.2.1.43.8.2.1.11"           # prtInputStatus
+    INPUT_STATUS = "1.3.6.1.2.1.43.8.2.1.11"
+
+    # hrPrinterDetectedErrorState: bit string, bit 0 = most significant bit of the first byte
+    ERROR_STATE = "1.3.6.1.2.1.25.3.5.1.2.1"
+    ERROR_STATE_BITS = (
+        "low_paper", "no_paper", "low_toner", "no_toner", "door_open", "jammed", "offline",
+        "service_requested", "input_tray_missing", "output_tray_missing", "marker_supply_missing",
+        "output_near_full", "output_full", "input_tray_empty", "overdue_preventive_maintenance",
+    )
+
+    # KYOCERA private MIB counters. Function index: 1 print, 2 copy, 3 fax, 4 other.
+    # FUNCTION_PAGES.<fn> = pages output; FUNCTION_COLOR_PAGES.<fn>.<mode> splits them,
+    # mode 1 = black & white, 2 = full colour (absent on mono models); SCANS.<n> = scan counts.
+    KYOCERA_COUNTERS = "1.3.6.1.4.1.1347.42.3.1"
+    KYOCERA_FUNCTION_PAGES = "1.3.6.1.4.1.1347.42.3.1.1.1.1."
+    KYOCERA_FUNCTION_COLOR_PAGES = "1.3.6.1.4.1.1347.42.3.1.2.1.1."
+    KYOCERA_SCANS = "1.3.6.1.4.1.1347.42.3.1.3.1.1."           # prtInputStatus
 
     # Status Code Mappings
     PRINTER_STATUS_MAP = {
@@ -185,8 +201,9 @@ async def _get_snmp_value(
     ip: str,
     oid: str,
     timeout: Optional[float] = None,
-    retries: Optional[int] = None
-) -> Optional[str]:
+    retries: Optional[int] = None,
+    raw: bool = False,
+):
     """
     Fetch a single SNMP value asynchronously.
     
@@ -196,9 +213,10 @@ async def _get_snmp_value(
         oid: SNMP OID to query
         timeout: Request timeout in seconds (default: SNMP_TIMEOUT)
         retries: Number of retries (default: SNMP_RETRIES)
+        raw: Return the value's bytes (for binary OCTET STRINGs such as bit masks)
     
     Returns:
-        String value from SNMP response, or None if failed
+        String (or bytes when raw) value from SNMP response, or None if failed
     """
     timeout = timeout if timeout is not None else SNMP_TIMEOUT
     retries = retries if retries is not None else SNMP_RETRIES
@@ -222,7 +240,10 @@ async def _get_snmp_value(
             return None
         
         if var_binds:
-            return str(var_binds[0][1]).replace("\x00", "")  # Postgres rejects NUL
+            value = var_binds[0][1]
+            if raw:
+                return bytes(value.asOctets()) if hasattr(value, "asOctets") else None
+            return str(value).replace("\x00", "")  # Postgres rejects NUL
         
     except asyncio.TimeoutError:
         logger.warning(f"SNMP timeout for {ip} OID {oid} after {timeout}s")
@@ -230,6 +251,52 @@ async def _get_snmp_value(
         logger.debug(f"SNMP exception for {ip} OID {oid}: {e}")
     
     return None
+
+
+def _decode_error_state(octets: Optional[bytes]) -> List[str]:
+    """Names of the bits set in an hrPrinterDetectedErrorState value."""
+    flags = []
+    for i, name in enumerate(PrinterOIDs.ERROR_STATE_BITS):
+        byte = i // 8
+        if octets and byte < len(octets) and octets[byte] & (0x80 >> (i % 8)):
+            flags.append(name)
+    return flags
+
+
+async def _fetch_kyocera_counters(snmp_engine: SnmpEngine, ip: str) -> Dict[str, Optional[int]]:
+    """Lifetime print/copy/fax/scan and mono/colour counters from a Kyocera; {} if not reported."""
+    rows = await _walk_snmp_table(snmp_engine, ip, PrinterOIDs.KYOCERA_COUNTERS)
+    values: Dict[str, int] = {}
+    for oid, val in rows:
+        try:
+            values[oid] = int(val)
+        except (TypeError, ValueError):
+            pass
+    if not values:
+        return {}
+
+    def pages(fn: int) -> Optional[int]:
+        return values.get(f"{PrinterOIDs.KYOCERA_FUNCTION_PAGES}{fn}")
+
+    def split(mode: int) -> Optional[int]:
+        found = [values.get(f"{PrinterOIDs.KYOCERA_FUNCTION_COLOR_PAGES}{fn}.{mode}") for fn in (1, 2, 3, 4)]
+        found = [v for v in found if v is not None]
+        return sum(found) if found else None
+
+    scans = [v for k, v in values.items() if k.startswith(PrinterOIDs.KYOCERA_SCANS)]
+    output = [pages(fn) for fn in (1, 2, 3, 4) if pages(fn) is not None]
+    mono, color = split(1), split(2)
+    if mono is None and output:
+        # Mono models have no colour split: everything they output is black & white.
+        mono, color = sum(output), 0
+    return {
+        "pages_printed": pages(1),
+        "pages_copied": pages(2),
+        "pages_faxed": pages(3),
+        "pages_mono": mono,
+        "pages_color": color,
+        "scans_total": sum(scans) if scans else None,
+    }
 
 
 async def _walk_snmp_table(
@@ -456,7 +523,7 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
     
     try:
         # Fetch all core OIDs concurrently
-        status_val, page_val, health_val, toner_val, uptime_val, console_val, jam_val = await asyncio.gather(
+        status_val, page_val, health_val, toner_val, uptime_val, console_val, jam_val, error_val = await asyncio.gather(
             _get_snmp_value(snmp_engine, ip, PrinterOIDs.PRINTER_STATUS),
             _get_snmp_value(snmp_engine, ip, PrinterOIDs.PAGE_COUNT),
             _get_snmp_value(snmp_engine, ip, PrinterOIDs.DEVICE_STATUS),
@@ -464,6 +531,7 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
             _get_snmp_value(snmp_engine, ip, PrinterOIDs.SYS_UPTIME),
             _get_snmp_value(snmp_engine, ip, PrinterOIDs.CONSOLE_DISPLAY),
             _get_snmp_value(snmp_engine, ip, PrinterOIDs.INPUT_JAMS),
+            _get_snmp_value(snmp_engine, ip, PrinterOIDs.ERROR_STATE, raw=True),
             return_exceptions=True
         )
         
@@ -627,6 +695,26 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
     if min_supply is not None:
         printer.min_supply_percent = min_supply
         update_fields.append("min_supply_percent")
+
+    # Self-reported error conditions (empty list = none). Skipped if the read failed.
+    if isinstance(error_val, bytes):
+        error_flags = _decode_error_state(error_val)
+        if error_flags != printer.error_flags:
+            if error_flags:
+                logger.info(f"Printer {ip} reports: {', '.join(error_flags)}")
+            printer.error_flags = error_flags
+            update_fields.append("error_flags")
+
+    if "kyocera" in (printer.model_name or "").lower():
+        try:
+            counters = await _fetch_kyocera_counters(snmp_engine, ip)
+        except Exception as e:
+            logger.debug(f"Kyocera counter walk for {ip} failed: {e}")
+            counters = {}
+        for field, value in counters.items():
+            if value is not None and getattr(printer, field) != value:
+                setattr(printer, field, value)
+                update_fields.append(field)
     
     # Check if any real-time field changed
     status_changed = (

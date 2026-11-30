@@ -246,6 +246,11 @@ def senml_pack(printer: Printer, now: float) -> List[dict]:
     add("latency", "ms", printer.last_latency_ms)
     add("min_supply", "%", printer.min_supply_percent)
     add("jam_total", "count", printer.last_known_jam_total)
+    # Self-reported conditions, e.g. "low_paper,service_requested" ("none" when clear).
+    add("errors", vs=",".join(printer.error_flags or []) or "none")
+    add("error_count", "count", len(printer.error_flags or []))
+    for field in ("pages_printed", "pages_copied", "pages_faxed", "pages_mono", "pages_color", "scans_total"):
+        add(field, "pages" if field.startswith("pages") else "count", getattr(printer, field))
     # Constant 100 so supply bar charts can pin their y-axis to 0-100 % (the UI auto-scales to the
     # tallest bar otherwise, which makes 11 % look full). Dashboards draw it as an invisible bar.
     add("axis_max", "%", 100)

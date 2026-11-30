@@ -95,6 +95,17 @@ class Printer(models.Model):
     last_known_jam_total = models.IntegerField(null=True, blank=True, help_text="Cumulative jam count last seen (used to compute daily deltas)")
     last_cover_was_open  = models.BooleanField(default=False, help_text="Whether cover/door was open on the previous poll (used to detect open transitions)")
 
+    # Conditions the printer reports itself (hrPrinterDetectedErrorState), e.g. ["low_paper", "door_open"].
+    error_flags = models.JSONField(default=list, blank=True)
+
+    # Kyocera lifetime counters (KYOCERA private MIB); null on printers that don't report them.
+    pages_printed = models.PositiveBigIntegerField(null=True, blank=True, help_text="Pages output by the print function")
+    pages_copied  = models.PositiveBigIntegerField(null=True, blank=True, help_text="Pages output by the copy function")
+    pages_faxed   = models.PositiveBigIntegerField(null=True, blank=True, help_text="Pages output by the fax function")
+    pages_mono    = models.PositiveBigIntegerField(null=True, blank=True, help_text="Black & white pages (print + copy + fax)")
+    pages_color   = models.PositiveBigIntegerField(null=True, blank=True, help_text="Colour pages (print + copy + fax)")
+    scans_total   = models.PositiveBigIntegerField(null=True, blank=True, help_text="Originals scanned, all functions")
+
     # Alerting state (SRE actionable alerting with cool-off)
     is_in_alert_state = models.BooleanField(default=False)
     alert_triggered_at = models.DateTimeField(null=True, blank=True)
