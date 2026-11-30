@@ -1,0 +1,65 @@
+{% extends "maintenance/portal/base.html" %}
+{% block content %}
+{% if attention %}
+<h1>{{ attention|length }} of {{ fleet_size }} printers need attention</h1>
+<p class="lede">Most urgent first. Red means go now; amber can wait for your next round.</p>
+{% else %}
+<h1>All {{ fleet_size }} printers are fine</h1>
+<p class="lede">Nothing reported. Faults and low toner show up here as soon as the next poll sees them.</p>
+{% endif %}
+
+{% if attention %}
+<ul class="rows" style="margin-top:18px">
+  {% for r in attention %}
+  <li class="sev-{{ r.severity }}">
+    <a class="row-link" href="{% url 'tech:printer' r.printer.pk %}">
+      <span class="row-name">{{ r.label }}</span>
+      <span class="row-meta">{{ r.printer.ip_address }}{% if r.printer.location and r.printer.location != 'Auto-Discovered' %}, {{ r.printer.location }}{% endif %}</span>
+      <ul class="problems">{% for sev, text in r.issues %}<li class="s{{ sev }}">{{ text }}</li>{% endfor %}</ul>
+      <span class="row-side">{% include "maintenance/portal/_strip.html" with supplies=r.supplies %}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if low_stock %}
+<p class="flash error" style="margin-top:18px"><a href="{% url 'tech:stock' %}">{{ low_stock }} part{{ low_stock|pluralize }} at or below the reorder level</a></p>
+{% endif %}
+
+<h2 id="all">All printers</h2>
+<form class="search" method="get" action="#all" role="search">
+  <input type="search" name="q" value="{{ query }}" placeholder="Name, IP, model or cartridge (e.g. TK-5270)" aria-label="Find a printer">
+  <button class="btn quiet" type="submit">Find</button>
+</form>
+{% if everything %}
+<ul class="rows">
+  {% for r in everything %}
+  <li{% if r.severity %} class="sev-{{ r.severity }}"{% endif %}>
+    <a class="row-link" href="{% url 'tech:printer' r.printer.pk %}">
+      <span class="row-name">{{ r.label }}</span>
+      <span class="row-meta">{{ r.printer.ip_address }}{% if r.down %}, not responding{% elif r.printer.total_page_count %}, {{ r.printer.total_page_count }} pages{% endif %}</span>
+      <span class="row-side">{% include "maintenance/portal/_strip.html" with supplies=r.supplies %}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No printer matches “{{ query }}”. Try part of the IP address, like 30.28.</p>
+{% endif %}
+
+<h2>Latest work</h2>
+{% if recent %}
+<ul class="timeline">
+  {% for rec in recent %}
+  <li{% if rec.automatic %} class="auto"{% endif %}>
+    <span class="when">{{ rec.performed_at|date:"D j M, H:i" }}, <a href="{% url 'tech:printer' rec.printer.pk %}">{{ rec.printer.name|default:rec.printer.ip_address }}</a></span>
+    <h3>{{ rec.title }}</h3>
+    <p class="small muted">{% if rec.automatic %}Recorded automatically{% else %}{{ rec.get_kind_display }} by {{ rec.technician.get_full_name|default:rec.technician.username|default:"unknown" }}{% endif %}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No work logged yet. Open a printer and use “Log work” after a visit.</p>
+{% endif %}
+{% endblock %}

@@ -13,6 +13,7 @@ from devices.views import (
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("tech/", include("maintenance.urls")),
     path("api/devices/", include("devices.urls")),
     path("api/auth/login/",    login_view,    name="api_login"),
     path("api/auth/logout/",   logout_view,   name="api_logout"),

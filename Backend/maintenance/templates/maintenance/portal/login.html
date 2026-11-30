@@ -1,0 +1,14 @@
+{% extends "maintenance/portal/base.html" %}
+{% block title %}Sign in | Fleet service{% endblock %}
+{% block content %}
+<h1>Sign in</h1>
+<p class="lede">Use the account your administrator set up for you.</p>
+<form class="form" method="post" style="margin-top:18px; max-width:420px">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<p class="flash error">That username and password don't match an account. Check both and try again.</p>{% endif %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="field"><label for="id_username">Username</label><input id="id_username" name="username" autocomplete="username" autocapitalize="none" required autofocus value="{{ form.username.value|default:'' }}"></div>
+  <div class="field"><label for="id_password">Password</label><input id="id_password" type="password" name="password" autocomplete="current-password" required></div>
+  <div><button class="btn" type="submit">Sign in</button></div>
+</form>
+{% endblock %}

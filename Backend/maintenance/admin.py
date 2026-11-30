@@ -1,5 +1,4 @@
 from django.contrib import admin
-from django.db.models import Q
 from django.utils.html import format_html
 
 from devices.models import Consumable
@@ -37,10 +36,11 @@ class StockItemAdmin(admin.ModelAdmin):
 
     @admin.display(description="Used in")
     def used_in(self, obj):
-        printers = (Consumable.objects
-                    .filter(Q(part_number__iexact=obj.part_number) | Q(name__icontains=obj.part_number))
-                    .values_list("printer__name", "printer__ip_address").distinct())
-        return ", ".join(name or ip for name, ip in printers) or "—"
+        from .stock import part_candidates
+        printers = {c.printer.name or c.printer.ip_address
+                    for c in Consumable.objects.select_related("printer")
+                    if obj.part_number.upper() in part_candidates(c)}
+        return ", ".join(sorted(printers)) or "—"
 
     def save_formset(self, request, form, formset, change):
         for movement in formset.save(commit=False):

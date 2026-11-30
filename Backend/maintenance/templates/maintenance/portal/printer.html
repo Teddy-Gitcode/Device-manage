@@ -1,0 +1,73 @@
+{% extends "maintenance/portal/base.html" %}
+{% block title %}{{ label }} | Fleet service{% endblock %}
+{% block content %}
+<p class="small"><a href="{% url 'tech:home' %}">All printers</a></p>
+<h1>{{ label }}</h1>
+<p class="lede">{{ printer.ip_address }}{% if printer.model_name %}, {{ printer.model_name }}{% endif %}{% if printer.location and printer.location != 'Auto-Discovered' %}, {{ printer.location }}{% endif %}</p>
+{% if issues %}
+<ul class="problems" style="margin-top:12px">{% for sev, text in issues %}<li class="s{{ sev }}">{{ text }}</li>{% endfor %}</ul>
+{% endif %}
+{% if panel %}<p class="panel" title="Front panel message">{{ panel }}</p>{% endif %}
+
+<h2>Supplies</h2>
+{% if supplies %}
+<div class="rack">
+  {% for s in supplies %}
+  <div class="slot">
+    <div class="cart ink-{{ s.ink }}{% if not s.measured %} unmeasured{% endif %}" role="img" aria-label="{{ s.name }}: {{ s.reading }}">
+      <div class="fill" style="height:{{ s.level }}%"></div>
+      <span class="cart-label">{{ s.name|truncatechars:18 }}</span>
+    </div>
+    <span class="slot-reading {{ s.state }}">{{ s.reading }}</span>
+    <span class="slot-kind">{{ s.kind }}</span>
+  </div>
+  {% endfor %}
+</div>
+<p class="small muted">“OK” means the printer only reports that some is left, not how much; “Unknown” means it doesn't report a level. Levels refresh every 30 minutes.</p>
+{% else %}
+<p class="empty">This printer hasn't reported its supplies yet.</p>
+{% endif %}
+
+{% if counters %}
+<h2>Counters</h2>
+<dl class="facts">
+  {% for name, value in counters %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+</dl>
+{% endif %}
+
+<h2 id="log">Log work</h2>
+<form class="form" method="post" action="#log" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<p class="flash error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+  <div class="two">
+    {% include "maintenance/portal/_field.html" with field=form.kind %}
+    {% include "maintenance/portal/_field.html" with field=form.performed_at %}
+  </div>
+  {% include "maintenance/portal/_field.html" with field=form.title %}
+  {% include "maintenance/portal/_field.html" with field=form.notes %}
+  {% include "maintenance/portal/_field.html" with field=form.part %}
+  <div class="two">
+    {% include "maintenance/portal/_field.html" with field=form.quantity %}
+    {% include "maintenance/portal/_field.html" with field=form.cost %}
+  </div>
+  <div><button class="btn" type="submit">Save to history</button></div>
+</form>
+
+<h2>History</h2>
+{% if history %}
+<ul class="timeline">
+  {% for rec in history %}
+  <li{% if rec.automatic %} class="auto"{% endif %}>
+    <span class="when">{{ rec.performed_at|date:"D j M Y, H:i" }}{% if rec.page_count %}, at {{ rec.page_count }} pages{% endif %}</span>
+    <h3>{{ rec.title }}</h3>
+    {% if rec.notes %}<p>{{ rec.notes|linebreaksbr }}</p>{% endif %}
+    <p class="small muted">
+      {% if rec.automatic %}Recorded automatically{% else %}{{ rec.get_kind_display }} by {{ rec.technician.get_full_name|default:rec.technician.username|default:"unknown" }}{% endif %}{% if rec.part and not rec.automatic %}. Used {{ rec.quantity }} × {{ rec.part.part_number }}{% endif %}{% if rec.cost %}. Cost {{ rec.cost }}{% endif %}
+    </p>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">Nothing logged for this printer yet. Your first entry starts its service history.</p>
+{% endif %}
+{% endblock %}

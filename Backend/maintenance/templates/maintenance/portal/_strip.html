@@ -1,0 +1,1 @@
+<div class="strip" aria-hidden="true">{% for s in supplies %}<div class="cart ink-{{ s.ink }}{% if not s.measured %} unmeasured{% endif %}" title="{{ s.name }}: {{ s.reading }}"><div class="fill" style="height:{{ s.level }}%"></div></div>{% endfor %}</div>

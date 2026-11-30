@@ -1,0 +1,71 @@
+{% extends "maintenance/portal/base.html" %}
+{% block title %}Stock | Fleet service{% endblock %}
+{% block content %}
+<h1>Stock</h1>
+<p class="lede">{% if low %}{{ low }} part{{ low|pluralize }} at or below the reorder level, listed first.{% else %}Every part is above its reorder level.{% endif %}
+Installs the printers report come off automatically; book deliveries and shelf counts here.</p>
+
+<form class="search" method="get" role="search" style="margin-top:16px">
+  <input type="search" name="q" value="{{ query }}" placeholder="Part number, e.g. TK-5270" aria-label="Find a part">
+  <button class="btn quiet" type="submit">Find</button>
+</form>
+
+{% if items %}
+<ul class="rows">
+  {% for i in items %}
+  <li id="part-{{ i.pk }}"{% if i.is_low %} class="sev-{% if i.quantity <= 0 %}2{% else %}1{% endif %}"{% endif %}>
+    <details class="part">
+      <summary class="row-link">
+        <span class="row-name">{{ i.part_number }}</span>
+        <span class="row-meta">{{ i.get_category_display }}{% if i.used_in %}, in {{ i.used_in|join:", " }}{% endif %}{% if i.storage_location %}. Shelf {{ i.storage_location }}{% endif %}</span>
+        <span class="row-side on-hand{% if i.is_low %} short{% endif %}"><strong>{{ i.quantity }}</strong> on hand</span>
+      </summary>
+      <div class="part-actions">
+        <form method="post" action="{% url 'tech:stock_move' i.pk %}">
+          {% csrf_token %}<input type="hidden" name="action" value="receive">
+          <label for="rcv-{{ i.pk }}">Delivery arrived</label>
+          <div class="search"><input id="rcv-{{ i.pk }}" type="number" name="number" min="1" inputmode="numeric" placeholder="How many"><button class="btn" type="submit">Add to stock</button></div>
+        </form>
+        <form method="post" action="{% url 'tech:stock_move' i.pk %}">
+          {% csrf_token %}<input type="hidden" name="action" value="count">
+          <label for="cnt-{{ i.pk }}">Shelf count is different</label>
+          <div class="search"><input id="cnt-{{ i.pk }}" type="number" name="number" min="0" inputmode="numeric" value="{{ i.quantity|default:0 }}"><button class="btn quiet" type="submit">Set count</button></div>
+        </form>
+        <p class="small muted">Reorder at {{ i.reorder_level }}.</p>
+      </div>
+    </details>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No part matches “{{ query }}”. Parts appear here automatically once a printer reports them.</p>
+{% endif %}
+
+<h2>Recent stock changes</h2>
+{% if movements %}
+<ul class="timeline">
+  {% for m in movements %}
+  <li{% if m.automatic %} class="auto"{% endif %}>
+    <span class="when">{{ m.created_at|date:"D j M, H:i" }}</span>
+    <h3>{% if m.change > 0 %}+{% endif %}{{ m.change }} {{ m.item.part_number }}</h3>
+    <p class="small muted">{{ m.get_reason_display }}{% if m.printer %}, {{ m.printer.name|default:m.printer.ip_address }}{% endif %}{% if m.automatic %}, recorded automatically{% elif m.created_by %}, by {{ m.created_by.get_full_name|default:m.created_by.username }}{% endif %}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No stock booked yet. Open a part above and add the delivery you have on the shelf.</p>
+{% endif %}
+
+<style>
+.part summary { list-style: none; cursor: pointer; }
+.part summary::-webkit-details-marker { display: none; }
+.on-hand { font-size: 0.9rem; color: var(--ink-2); text-align: right; }
+.on-hand strong { display: block; font: 700 1.6rem/1 var(--plate); color: var(--ink); }
+.on-hand.short strong { color: var(--critical); }
+.sev-1 .on-hand.short strong { color: var(--low); }
+.part-actions { padding: 4px 16px 16px; display: grid; gap: 10px; }
+.part-actions label { font-weight: 600; display: block; margin-bottom: 4px; }
+.part-actions .search { margin: 0; }
+.part-actions input { max-width: 160px; }
+</style>
+{% endblock %}
