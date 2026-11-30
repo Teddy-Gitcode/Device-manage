@@ -1,0 +1,20 @@
+# Fronts the Magistrala UI with the print-fleet skin (ui-skin/fleet.css).
+# Run after the Magistrala stack is up:
+#   docker compose -f magistrala/docker-compose.ui-skin.yml up -d
+# Magistrala's own `ui` service must not publish host port 3000 (see magistrala/README.md).
+services:
+  ui-skin:
+    image: nginx:1.27-alpine
+    container_name: magistrala-ui-skin
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    volumes:
+      - ./ui-skin/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./ui-skin/fleet.css:/etc/nginx/skin/fleet.css:ro
+    networks:
+      - magistrala-base-net
+
+networks:
+  magistrala-base-net:
+    external: true

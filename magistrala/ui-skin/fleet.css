@@ -1,0 +1,29 @@
+/*
+ * Print-fleet skin for the Magistrala UI.
+ * Hides IoT features the printer fleet does not use, so operators see only what matters.
+ * Items are hidden, not removed: deleting a rule here brings the page back.
+ * Selectors key on link targets, which survive UI restyles better than class names.
+ */
+
+/* Operations: device groups */
+[data-sidebar="menu-item"]:has(> a[href$="/groups"]),
+
+/* Device Management: gateways, device types, bootstrap configs */
+[data-sidebar="menu-sub-item"]:has(> a[href$="/gateways"]),
+[data-sidebar="menu-sub-item"]:has(> a[href$="/device-types"]),
+[data-sidebar="menu-sub-item"]:has(> a[href$="/bootstraps"]),
+
+/* Automation (rules engine, custom nodes): the SNMP bridge manages its storage rule itself */
+[data-sidebar="menu-item"]:has(a[href$="/custom-nodes"]) {
+  display: none !important;
+}
+
+/* Home: the Groups summary card (always 0 for printers); let the remaining three cards share the row */
+.grid > [data-slot="card"]:has(a[href$="/groups"]) {
+  display: none !important;
+}
+@media (min-width: 1536px) {
+  .grid:has(> [data-slot="card"] a[href$="/groups"]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
