@@ -16,6 +16,7 @@ authenticated as its own device.
 All calls go through Magistrala's nginx gateway (MG_URL).
 """
 import logging
+import re
 import time
 from typing import Dict, List, Optional
 
@@ -203,9 +204,27 @@ def provision() -> Dict[str, int]:
     return {"devices_created": created, "devices_total": MagistralaDevice.objects.count()}
 
 
+_KYOCERA_COLOUR = {"K": "black", "C": "cyan", "M": "magenta", "Y": "yellow"}
+
+
+def supply_metric_name(c: Consumable) -> str:
+    """toner_black, toner_cyan, drum_black, waste_toner, maintenance_kit ..."""
+    category = c.category.lower()
+    if c.category in (Consumable.Category.WASTE_TONER, Consumable.Category.MAINTENANCE_KIT):
+        return category
+    colour = (c.color or "").strip().lower()
+    if not colour:
+        # Kyocera part numbers end in the colour letter (TK-5270Y); plain TK-1170 is a mono cartridge.
+        m = re.fullmatch(r"TK-\d+([KCMY])", c.name.strip().upper())
+        colour = _KYOCERA_COLOUR[m.group(1)] if m else "black"
+    return f"{category}_{re.sub(r'[^a-z0-9]+', '_', colour).strip('_')}"
+
+
 def senml_pack(printer: Printer, now: float) -> List[dict]:
     """One SenML pack describing a printer's current state."""
-    records: List[dict] = [{"bn": f"{_device_alias(printer)}:", "bt": now, "n": "online",
+    # No base name: the publisher already identifies the printer, so names stay plain
+    # ("toner_black") and dashboards can filter by device + name.
+    records: List[dict] = [{"bt": now, "n": "online",
                             "vb": printer.device_health != Printer.DeviceHealth.DOWN and printer.last_polled_at is not None}]
 
     def add(name: str, unit: Optional[str] = None, v=None, vs: Optional[str] = None):
@@ -220,15 +239,22 @@ def senml_pack(printer: Printer, now: float) -> List[dict]:
             rec["v"] = float(v)
         records.append(rec)
 
-    add("status", vs=printer.get_current_status_display() if printer.current_status else None)
-    add("health", vs=printer.get_device_health_display() if printer.device_health else None)
+    # get_*_display() returns the raw int for codes outside the choices (e.g. HP reports 1 = other).
+    add("status", vs=str(printer.get_current_status_display()) if printer.current_status else None)
+    add("health", vs=str(printer.get_device_health_display()) if printer.device_health else None)
     add("page_count", "pages", printer.total_page_count)
     add("latency", "ms", printer.last_latency_ms)
     add("min_supply", "%", printer.min_supply_percent)
     add("jam_total", "count", printer.last_known_jam_total)
+    # Short, stable names so dashboards can target e.g. "toner_black" on every printer.
+    # Record names must be unique within a pack: Timescale's key is (time, publisher, name).
+    seen: Dict[str, int] = {}
     for c in Consumable.objects.filter(printer=printer).only("name", "category", "color", "level_percent"):
-        slug = "_".join(filter(None, [c.category.lower(), (c.color or "").lower()])) or c.name.lower()
-        add(f"supply_{slug.replace(' ', '_')}", "%", c.level_percent)
+        name = supply_metric_name(c)
+        seen[name] = seen.get(name, 0) + 1
+        if seen[name] > 1:
+            name = f"{name}_{seen[name]}"
+        add(name, "%", c.level_percent)
     return records
 
 
