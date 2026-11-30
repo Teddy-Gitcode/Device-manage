@@ -982,7 +982,9 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
                             _cur=current_level,
                             _max=max_capacity,
                         ):
-                            Consumable.objects.update_or_create(
+                            prev = (Consumable.objects.filter(printer=_printer, name=_name)
+                                    .values("level_percent", "current_level").first()) or {}
+                            consumable, _ = Consumable.objects.update_or_create(
                                 printer=_printer,
                                 name=_name,
                                 defaults={
@@ -993,6 +995,12 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
                                     "max_capacity": _max if _max > 0 else None,
                                 },
                             )
+                            # Book a cartridge/kit swap against stock when the level jumps to near-full.
+                            try:
+                                from maintenance.stock import on_supply_reading
+                                on_supply_reading(consumable, prev.get("level_percent"), prev.get("current_level"))
+                            except Exception as e:
+                                logger.error(f"Stock booking failed for {_printer.ip_address} {_name}: {e}")
                         await sync_to_async(_upsert_consumable)()
 
                         # Calculate consumption rate from previous SupplyLevel

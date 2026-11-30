@@ -182,3 +182,28 @@ def send_low_toner_alert(printer_name: str, ip: str, supply_name: str, level_per
         logger.info(f"Toner alert sent for {ip} ({supply_name} {level_percent}%) → {recipients}")
     except Exception as e:
         logger.error(f"Failed to send toner alert for {ip}/{supply_name}: {e}")
+
+
+def send_low_stock_alert(part_number: str, description: str, quantity: int, reorder_level: int):
+    """Email when an automatic install drops a part to its reorder level (once per day per part)."""
+    recipients = _recipients()
+    if not recipients:
+        logger.debug("No alert recipients — skipping low stock alert")
+        return
+    if not _should_send(f"alert:stock:{part_number}:{quantity}", ttl_seconds=86400):
+        return
+    try:
+        send_mail(
+            subject=f"[STOCK] {part_number}: {quantity} left",
+            message=(
+                f"{part_number} ({description}) is down to {quantity} on hand "
+                f"(reorder level {reorder_level}).\n\nPlease reorder.\n\n-- Device Monitor"
+            ),
+            from_email=_from_email(),
+            recipient_list=recipients,
+            fail_silently=False,
+            connection=_smtp_connection(),
+        )
+        logger.info(f"Low stock alert sent for {part_number} → {recipients}")
+    except Exception as e:
+        logger.error(f"Failed to send low stock alert for {part_number}: {e}")

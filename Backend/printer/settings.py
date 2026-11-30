@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'channels',
     'devices',
+    'maintenance',
 ]
 
 MIDDLEWARE = [

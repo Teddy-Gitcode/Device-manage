@@ -15,6 +15,11 @@ class PrinterAdmin(admin.ModelAdmin):
     list_display = ('name', 'ip_address', 'model_name', 'location', 'active')
     search_fields = ('name', 'ip_address', 'model_name')
     list_filter = ('active', 'location')
+
+    def get_inlines(self, request, obj):
+        from maintenance.admin import ServiceRecordInline  # app imports devices; avoid a cycle
+        return [ServiceRecordInline] if obj else []
+
     fieldsets = (
         (None, {
             'fields': ('name', 'ip_address', 'mac_address', 'model_name', 'location', 'active')
