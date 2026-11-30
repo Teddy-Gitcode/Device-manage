@@ -164,6 +164,17 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 30.0,  # 30 seconds
     },
 }
+# Magistrala bridge: mirror printer telemetry into a Magistrala workspace
+MG_ENABLED = os.environ.get("MG_ENABLED", "false").lower() == "true"
+MG_URL = os.environ.get("MG_URL", "http://localhost:8088")
+MG_USERNAME = os.environ.get("MG_USERNAME", "admin")
+MG_PASSWORD = os.environ.get("MG_PASSWORD", "")
+if MG_ENABLED:
+    CELERY_BEAT_SCHEDULE["sync-magistrala"] = {
+        "task": "devices.sync_magistrala",
+        "schedule": 30.0,
+    }
+
 if _discovery_enabled:
     CELERY_BEAT_SCHEDULE["discover-printers-daily"] = {
         "task": "devices.discover_printers",

@@ -1172,6 +1172,21 @@ def poll_all_active_printers(self) -> str:
         raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
 
 
+@shared_task(name="devices.sync_magistrala")
+def sync_magistrala() -> str:
+    """Provision new printers in Magistrala and publish the fleet's current state."""
+    from . import magistrala
+    if not magistrala.enabled():
+        return "Magistrala bridge disabled"
+    try:
+        prov = magistrala.provision()
+    except Exception as e:
+        logger.warning(f"Magistrala provisioning failed: {e}")
+        return f"Magistrala unreachable: {e}"
+    pub = magistrala.publish_fleet()
+    return f"Magistrala: {prov['devices_total']} devices ({prov['devices_created']} new), {pub['published']} published, {pub['failed']} failed"
+
+
 # ============================================================================
 # ADDITIONAL UTILITY TASKS
 # ============================================================================

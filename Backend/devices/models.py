@@ -430,3 +430,25 @@ class AlertConfig(models.Model):
 
     def __str__(self):
         return 'Alert configuration'
+
+
+class MagistralaWorkspace(models.Model):
+    """Singleton: the Magistrala workspace/channel/rule printer telemetry is published into."""
+    tenant_id = models.CharField(max_length=64)
+    channel_id = models.CharField(max_length=64)
+    rule_id = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Magistrala workspace {self.tenant_id}"
+
+
+class MagistralaDevice(models.Model):
+    """Magistrala device identity for one printer; the key authenticates HTTP publishes."""
+    printer = models.OneToOneField(Printer, on_delete=models.CASCADE, related_name="magistrala")
+    device_id = models.CharField(max_length=64)
+    device_key = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.printer} -> {self.device_id}"
