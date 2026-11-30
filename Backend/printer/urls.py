@@ -2,7 +2,7 @@
 URL configuration for printer project.
 """
 from django.contrib import admin
-from django.urls import path, include, re_path
+from django.urls import path, include
 from django.conf import settings
 
 from devices.views import (
@@ -10,7 +10,6 @@ from devices.views import (
     notifications_partial, login_view, logout_view, me_view, change_password_view,
     register_view, users_list_view, user_create_view, user_detail_view,
 )
-from devices.spa import spa_view, spa_asset
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -29,13 +28,6 @@ urlpatterns = [
     path("legacy/printer/<int:printer_id>/", printer_detail_view, name="printer_detail"),
     path("legacy/partials/printer-list/", printer_list_partial, name="printer_list_partial"),
     path("legacy/partials/notifications/", notifications_partial, name="notifications_partial"),
-
-    # SPA bundle assets (hashed — safe to cache aggressively via nginx if placed in front)
-    re_path(r"^assets/(?P<path>.+)$", spa_asset, name="spa_asset"),
-
-    # SPA fallback — any other non-API path returns index.html
-    re_path(r"^$", spa_view, name="spa_root"),
-    re_path(r"^(?!api/|admin/|assets/|legacy/|static/).*$", spa_view, name="spa_catchall"),
 ]
 
 if settings.DEBUG:

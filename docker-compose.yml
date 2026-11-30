@@ -22,12 +22,11 @@ services:
     ports:
       - "6379:6379"
 
-  # 3. Python Backend (also serves the built SPA bundle from ../frontend/dist)
+  # 3. Python Backend (API, admin, WebSockets)
   backend:
     build: ./Backend
     volumes:
       - ./Backend:/app
-      - ./frontend/dist:/frontend/dist:ro
     ports:
       - "8000:8000"
     environment:
