@@ -119,11 +119,11 @@ DEBUG=True
 
 ## Updating and Rebuilding (Windows, Docker Desktop)
 
-After `git pull`, run these in PowerShell from the repo folder.
+After `git pull`, run these in Command Prompt (`cmd`) from the repo folder.
 
 **1. Rebuild and restart this stack:**
 
-```powershell
+```bat
 docker compose up -d --build --remove-orphans
 ```
 
@@ -133,7 +133,7 @@ keep port 3000.
 
 **2. Start Magistrala** (from its own clone next to this repo, if it isn't already running):
 
-```powershell
+```bat
 cd ..\magistrala
 docker compose -f docker/docker-compose.yaml -f docker/docker-compose.override.yaml --env-file docker/.env --env-file docker/.env.tokens -p magistrala up -d
 cd ..\Device-manage
@@ -141,19 +141,19 @@ cd ..\Device-manage
 
 **3. Start the Magistrala UI skin** (serves the UI on port 3000):
 
-```powershell
+```bat
 docker compose -f magistrala/docker-compose.ui-skin.yml up -d
 ```
 
 **4. Optional: remove unused images** (including the old Next.js image):
 
-```powershell
+```bat
 docker image prune
 ```
 
 **5. Check:**
 
-```powershell
+```bat
 docker compose ps
 ```
 
