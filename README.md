@@ -117,6 +117,57 @@ SECRET_KEY=<your-secret-key>
 DEBUG=True
 ```
 
+## Updating and Rebuilding (Windows, Docker Desktop)
+
+After `git pull`, run these in PowerShell from the repo folder.
+
+**1. Rebuild and restart this stack:**
+
+```powershell
+docker compose up -d --build --remove-orphans
+```
+
+`--build` rebuilds the backend image. `--remove-orphans` removes containers for services that
+were dropped from `docker-compose.yml`, such as the old `nextjs` frontend, which would otherwise
+keep port 3000.
+
+**2. Start Magistrala** (from its own clone next to this repo, if it isn't already running):
+
+```powershell
+cd ..\magistrala
+docker compose -f docker/docker-compose.yaml -f docker/docker-compose.override.yaml --env-file docker/.env --env-file docker/.env.tokens -p magistrala up -d
+cd ..\Device-manage
+```
+
+**3. Start the Magistrala UI skin** (serves the UI on port 3000):
+
+```powershell
+docker compose -f magistrala/docker-compose.ui-skin.yml up -d
+```
+
+**4. Optional: remove unused images** (including the old Next.js image):
+
+```powershell
+docker image prune
+```
+
+**5. Check:**
+
+```powershell
+docker compose ps
+```
+
+Expect `db`, `redis`, `backend`, `celery_worker` and `celery_beat`. Then open:
+
+- Magistrala UI: http://localhost:3000
+- Technician portal: http://localhost:8000/tech/
+- Django admin: http://localhost:8000/admin
+
+`git pull` does not change `.env` (it is not tracked). Make sure it has `MG_ENABLED=true` and
+`MG_PASSWORD` set so printer telemetry keeps flowing into Magistrala. Any leftover
+`NEXT_PUBLIC_*` lines are unused and can be deleted. See `magistrala/README.md` for the
+Magistrala setup.
+
 ## Project Structure
 
 ```
