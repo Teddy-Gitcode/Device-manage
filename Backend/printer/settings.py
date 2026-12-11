@@ -182,14 +182,9 @@ if _discovery_enabled:
         "schedule": crontab(hour=2, minute=0),  # 2 AM daily
     }
 
-# CORS - allow Astro frontend (port 2121) to call API
+# CORS - no browser frontend calls the API any more (the UI is Magistrala's)
 CORS_ALLOW_ALL_ORIGINS = False
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:2121",
-    "http://127.0.0.1:2121",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
+CORS_ALLOWED_ORIGINS = []
 CORS_ALLOW_CREDENTIALS = True
 
 # ============================================================

@@ -57,22 +57,7 @@ services:
       redis:
         condition: service_started
 
-  # 4. Next.js Frontend
-  nextjs:
-    build:
-      context: ./UserInterface
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api}
-        NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8000/ws/printers/}
-    ports:
-      - "3000:3000"
-    environment:
-      - API_URL=http://backend:8000/api
-      - API_TOKEN=${API_TOKEN}
-    depends_on:
-      - backend
-
-  # 5. Background Task Poller
+  # 4. Background Task Poller
   celery_worker:
     build: ./Backend
     working_dir: /app

@@ -57,7 +57,7 @@ A **monolithic Django application** for real-time monitoring of network printers
 | **Task Queue** | Celery 5.3+ | Background SNMP polling |
 | **Message Broker** | Redis | Task queue and result backend |
 | **ASGI Server** | Daphne | HTTP server (WebSocket-ready) |
-| **Frontend** | HTMX + HTML5 | Dynamic UI without JavaScript frameworks |
+| **Frontend** | Magistrala UI (see `magistrala/`) + Django technician portal at `/tech/` | Telemetry dashboards and field work |
 | **SNMP Library** | PySNMP 7.1+ | Network device polling |
 
 ## Quick Start
