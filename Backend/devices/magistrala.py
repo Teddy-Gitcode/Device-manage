@@ -181,27 +181,47 @@ def provision() -> Dict[str, int]:
             # Rules engine may still be starting; telemetry still flows, storage retried next sync.
             logger.warning("Magistrala: storage rule not created yet: %s", e)
 
-    created = 0
+    created = failed = 0
     for printer in Printer.objects.filter(active=True, magistrala__isnull=True):
-        attrs = {
-            "ip_address": printer.ip_address,
-            "model": printer.model_name or "",
-            "serial_number": printer.serial_number or "",
-            "location": printer.location or "",
-            "source": "snmp",
-        }
-        alias = _device_alias(printer)
-        # Reuse a device left behind by an earlier run; its old key is unrecoverable, so issue a new one.
-        device_id = atom.find_device(ws.tenant_id, alias) or atom.create_device(
-            ws.tenant_id, printer.name or printer.ip_address, alias, attrs
-        )
-        key = atom.create_shared_key(device_id)
-        atom.allow(ws.tenant_id, device_id, ws.channel_id, ["publish"])
-        with transaction.atomic():
-            MagistralaDevice.objects.create(printer=printer, device_id=device_id, device_key=key)
+        # One bad printer must not stop the rest from being provisioned (or the fleet from publishing).
+        try:
+            device_id = _provision_device(atom, ws, printer)
+            key = atom.create_shared_key(device_id)
+            atom.allow(ws.tenant_id, device_id, ws.channel_id, ["publish"])
+            with transaction.atomic():
+                MagistralaDevice.objects.create(printer=printer, device_id=device_id, device_key=key)
+        except (MagistralaError, requests.RequestException) as e:
+            failed += 1
+            logger.warning("Magistrala: could not provision %s: %s", printer.ip_address, e)
+            continue
         created += 1
         logger.info("Magistrala: provisioned device %s for %s", device_id, printer.ip_address)
-    return {"devices_created": created, "devices_total": MagistralaDevice.objects.count()}
+    return {"devices_created": created, "devices_failed": failed, "devices_total": MagistralaDevice.objects.count()}
+
+
+def _provision_device(atom: Atom, ws: MagistralaWorkspace, printer: Printer) -> str:
+    """Find or create the Atom device for a printer and return its id."""
+    alias = _device_alias(printer)
+    # Reuse a device left behind by an earlier run; its old key is unrecoverable, so a new one is issued.
+    device_id = atom.find_device(ws.tenant_id, alias)
+    if device_id:
+        return device_id
+    attrs = {
+        "ip_address": printer.ip_address,
+        "model": printer.model_name or "",
+        "serial_number": printer.serial_number or "",
+        "location": printer.location or "",
+        "source": "snmp",
+    }
+    name = printer.name or printer.ip_address
+    try:
+        return atom.create_device(ws.tenant_id, name, alias, attrs)
+    except MagistralaError as e:
+        # Atom device names are unique: two printers can share an SNMP hostname
+        # (e.g. one that DHCP moved to a new IP). Disambiguate with the IP.
+        if "CONFLICT" not in str(e) or name == printer.ip_address:
+            raise
+        return atom.create_device(ws.tenant_id, f"{name} ({printer.ip_address})", alias, attrs)
 
 
 _KYOCERA_COLOUR = {"K": "black", "C": "cyan", "M": "magenta", "Y": "yellow"}

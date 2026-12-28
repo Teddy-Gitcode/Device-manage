@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Printers"><meta name="theme-color" content="#25292b">
+<title>Printer dashboard</title>
+<meta name="claude:search" content="Printer fleet dashboard. A grid of cards shows every printer with its picture, status and toner gauges. Selecting a card opens a device page like a printer's built-in web interface. A stock page lists supplies and what to order. Technicians have a report page for findings, repairs and suggestions, which feeds each printer's repair history, and a touch version for a tablet or phone that shows jobs by location and a step-by-step report. Staff can report a problem, managers get a monthly report, and a Manage page edits printers, stock items and settings. Light grey and white console look. Runs on sample data until connected to an API.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Device-console look: neutral casing greys, white panels, graphite bar, one blue for actions; inks only for toner */
+:root{color-scheme:light;--bg:#e6e7e5;--card:#fff;--ink:#17191a;--dim:#575c5e;--line:#d3d6d5;--bar:#25292b;--act:#005a9c;--soft:#f2f3f1;
+--bad:#b8141a;--warn:#8a5200;--good:#1d6b3a;
+--k:#1b1b1b;--c:#0a9fd2;--m:#d4147a;--y:#eebf00}
+*{box-sizing:border-box;min-width:0;scrollbar-color:#9aa1a2 transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans","Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}a{color:var(--act)}
+h1{font-size:32px;line-height:1.1;font-weight:700}h2{font-size:22px;line-height:1.25;font-weight:600}h3{font-size:17px;font-weight:600}
+small,.dim{color:var(--dim);font-size:14px}.num{font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}h1:focus{outline:0}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,2.5vw)}[hidden]{display:none!important}
+.st{display:inline-flex;gap:7px;align-items:center;font-weight:600;font-size:15px}.st svg{width:18px;height:18px;flex:none}
+.offline{color:var(--bad)}.attention{color:var(--warn)}.ok{color:var(--good)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{background:var(--bar);color:#fff}.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:4px 20px;flex-wrap:wrap;min-height:56px;padding-block:8px;font-size:15px}
+.top b{font-size:17px}#nav{display:flex;gap:6px;flex:1 1 auto;margin-left:14px}#nav a{color:#fff;text-decoration:none;display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:6px;font-size:16px}#nav a:hover{background:#ffffff1f}#nav a[aria-current],#nav a[aria-current]:hover{background:#fff;color:#17191a;font-weight:600}.top :focus-visible{outline-color:#fff}
+#me a{font-size:15px;text-decoration:underline;color:#fff}body.pub #nav,body.pub #upd,body.pub #me{display:none}
+@media(max-width:1120px){#nav{order:3;flex-basis:100%;margin:0 0 0 -14px;flex-wrap:wrap}}@media(max-width:560px){#nav{order:3;flex-basis:100%;margin:0 0 0 -10px;gap:2px}#nav a{padding:0 10px}}
+#stale{background:#f3c14b;color:#17191a;padding:10px 0;font-weight:600}
+</style>
+<header class="top"><div class="wrap"><b>Printer dashboard</b><nav id="nav" aria-label="Main"><a href="#home">Printers</a><a href="#stock">Supplies in stock</a><a href="#tech">Technicians</a><a href="#monthly">Monthly report</a><a href="#manage">Manage</a></nav><span id="upd"></span><span id="me"></span></div></header>
+<div id="stale" role="status" hidden><div class="wrap"></div></div>
+
+<style>
+#home-view,#stock-view,#tech-view{padding-block:26px 56px}
+.tools{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0 20px}
+.tools input,.tools select{height:44px;border:1px solid var(--dim);border-radius:6px;background:var(--card);padding:0 12px}
+.tools input{flex:1 1 240px}
+.seg{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+.seg button{min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:0 14px;display:flex;gap:8px;align-items:center}
+.seg svg{width:17px;height:17px}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.seg [aria-pressed=true] span{color:inherit}.seg span{display:flex}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:16px}
+.pc{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;overflow:hidden}
+.pc:hover{border-color:var(--act);box-shadow:0 0 0 1px var(--act)}.pc:hover h2{text-decoration:underline;text-underline-offset:3px}
+.pic{background:var(--soft);padding:14px 14px 8px;display:flex;justify-content:center;height:158px}
+.pic svg,.pic img{height:100%;max-width:100%;object-fit:contain}.gone svg.pr,.gone img{opacity:.45}
+.pb{padding:14px 16px 0}.pb h2{font-size:19px}.pb small{display:block}.pb .st{margin-top:8px}
+.gs{display:flex;gap:6px;justify-content:center;padding:14px 12px 14px;margin-top:auto}
+.g{text-align:center;flex:1 1 0;max-width:118px;font-size:13px;color:var(--dim)}.g svg{display:block;width:100%;overflow:visible}.g text{fill:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.none{padding:40px 0;text-align:center}
+</style>
+<main>
+<section id="home-view" class="wrap">
+  <div class="hd"><h1 id="ht" tabindex="-1">Printers</h1><a class="btn" style="background:var(--card)" href="#problem">Report a problem</a></div>
+  <div class="tools">
+    <div class="seg" id="seg" role="group" aria-label="Filter by status"></div>
+    <input id="q" type="search" placeholder="Search name, model, location, IP or serial" aria-label="Search printers">
+    <select id="loc" aria-label="Location"><option value="">All locations</option></select>
+    <select id="sort" aria-label="Sort by"><option value="state">Problems first</option><option value="toner">Lowest toner first</option><option value="name">Name</option><option value="pages">Most pages first</option></select>
+  </div>
+  <div class="grid" id="grid"><p class="none">Loading printers…</p></div>
+</section>
+
+<style>
+.dev{background:var(--card);border-bottom:1px solid var(--line)}
+.dev>div{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px 32px;align-items:center;padding-block:20px}
+.dev .pic{background:none;padding:0;height:170px}
+.dev p{max-width:62ch;margin-top:6px}.dev .st{margin-top:12px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btn{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--act);border-radius:6px;padding:0 16px;font-weight:600;text-decoration:none;background:none;color:var(--act)}
+.btn.main{background:var(--act);color:var(--card)}
+.body{display:grid;grid-template-columns:230px minmax(0,1fr);gap:32px;padding-block:24px 56px;align-items:start}
+.menu{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.menu a{display:flex;align-items:center;min-height:46px;padding:0 16px;color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}.menu a:last-child{border:0}
+.menu a:hover{background:var(--soft)}.menu [aria-current]{background:var(--act);color:var(--card);font-weight:600}.menu [aria-current]:hover{background:var(--act)}
+.pan{display:grid;gap:16px}.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 20px}
+.box h3{margin-bottom:8px}.box>p{max-width:66ch}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.box .gs{justify-content:flex-start;padding:8px 0 0}
+.kv div{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr);gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--line)}.kv div:last-child{border:0}.kv dt{color:var(--dim)}.kv dd{overflow-wrap:anywhere;font-weight:500}
+.sup{display:grid;grid-template-columns:110px minmax(0,1fr);gap:20px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}.sup:last-child{border:0}.sup .g{max-width:none}.sup p{margin-top:2px}
+.tray{display:grid;grid-template-columns:120px minmax(0,1fr) 120px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.tray:last-child{border:0}
+.tray b,.tray small{display:block}.tray b{font-weight:600}.track{height:14px;background:var(--bg);border-radius:0 4px 4px 0}.track i{display:block;height:100%;background:var(--act);border-radius:0 4px 4px 0;min-width:2px}
+.cols{position:relative;display:flex;align-items:end;gap:2px;height:170px;border-bottom:1px solid var(--dim);margin-top:30px}
+.cols>div{flex:1;height:100%;display:flex;align-items:end}.cols i{display:block;width:100%;background:var(--act);border-radius:4px 4px 0 0}.cols>div:hover i{background:var(--ink)}
+.cols::before{content:attr(data-max);position:absolute;inset:-22px 0 auto;height:22px;font-size:13px;color:var(--dim);border-bottom:1px solid var(--line)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);padding-top:6px}
+.ev li{display:grid;grid-template-columns:140px minmax(0,1fr);gap:4px 16px;padding:11px 0;border-bottom:1px solid var(--line)}.ev li:last-child{border:0}
+.ln li{padding:14px 0;border-bottom:1px solid var(--line)}.ln li:last-child{border:0}.ln a{font-weight:600}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:5px;font-size:14px;white-space:nowrap}
+footer{border-top:1px solid var(--line);padding-block:16px 32px}
+@media(max-width:820px){.body{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:16px}.menu{display:flex;flex-wrap:wrap}.menu a{border:0;padding:0 13px;min-height:44px}}
+@media(max-width:560px){.dev>div{grid-template-columns:minmax(0,1fr)}.dev .pic{height:140px;justify-content:flex-start}.box{padding:16px}.tray{grid-template-columns:84px minmax(0,1fr) 92px;gap:10px}.ev li{grid-template-columns:minmax(0,1fr)}.sup{grid-template-columns:92px minmax(0,1fr);gap:14px}}
+</style>
+<section id="dev-view" hidden></section>
+
+<style>
+.sr{display:grid;grid-template-columns:92px minmax(0,1.1fr) minmax(0,1.3fr) 120px 170px;gap:12px 22px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin-bottom:12px}
+.sr>svg{width:92px;height:66px}.sr h2{font-size:19px}.sr small{display:block}.sr p{font-size:15px}
+.qty{font-size:34px;line-height:1;font-weight:700}
+@media(max-width:900px){.sr{grid-template-columns:80px minmax(0,1fr) auto;align-items:start}.sr>svg{width:80px;grid-row:span 2}.sr>.need{grid-column:2/-1;grid-row:3}.sr>.sts{grid-column:2/-1;grid-row:2}}
+</style>
+<section id="stock-view" class="wrap" hidden>
+  <h1 id="kt" tabindex="-1">Supplies in stock</h1>
+  <div class="tools">
+    <div class="seg" id="kseg" role="group" aria-label="Filter by stock level"></div>
+    <input id="kq" type="search" placeholder="Search part or printer model" aria-label="Search supplies">
+    <select id="kind" aria-label="Type"><option value="">All types</option></select>
+  </div>
+  <ul id="stock"></ul>
+</section>
+
+<style>
+.te{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin:18px 0 16px;align-items:start}.te>div{display:grid;gap:16px}
+#rf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}#rf label{display:grid;gap:4px;font-weight:600;font-size:15px;align-content:start}#rf label small{font-weight:400}#rf .w{grid-column:1/-1}#r-save{height:auto;padding-block:8px;text-align:left}
+#rf input,#rf select,#rf textarea{font:inherit;font-weight:400;font-size:16px;color:inherit;min-height:44px;border:1px solid var(--dim);border-radius:6px;background:var(--card);padding:8px 12px;width:100%}#rf textarea{resize:vertical}
+#picker{display:grid;gap:14px}#p-q{font-size:16px;color:inherit;height:48px;border:1px solid var(--dim);border-radius:6px;background:var(--card);padding:0 12px;width:100%}
+#p-list h3{margin:14px 0 8px}#p-list h3:first-child{margin-top:2px}#p-list ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px}
+.pk{width:100%;height:100%;display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.pk:hover{border-color:var(--act);box-shadow:0 0 0 1px var(--act)}.pk .pic{background:none;padding:0;height:62px}.pk b{font-size:18px;line-height:1.25}.pk b,.pk small{display:block}.pk .st{font-size:14px}.pk em{font-style:normal;font-size:14px;font-weight:600;color:var(--act)}
+#tp{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 20px;align-items:center;background:var(--soft);border:2px solid var(--act);border-radius:8px;padding:14px 16px}#tp .pic{background:none;padding:0;height:116px}#tp small{display:block}#tp h2{font-size:26px}#tp .btn{margin-top:10px;background:var(--card)}#tp .sn{font-size:16px;font-weight:600}
+.job li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 14px;padding:12px 0;border-bottom:1px solid var(--line)}.job li:last-child{border:0}.job li>div{flex:1 1 190px}.job b,.job small{display:block}.job .btn{font-size:15px;padding:0 12px}
+.by{display:flex;gap:10px;align-items:center;margin-top:12px;padding:10px 12px;background:var(--soft);border-radius:8px;max-width:66ch}.by i{flex:none;width:36px;height:36px;border-radius:50%;background:var(--act);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:14px}.by b{line-height:1.3}
+.rec dt{color:var(--dim);font-size:14px;margin-top:6px}.rec dd{max-width:66ch}
+@media(max-width:860px){.te{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){#rf{grid-template-columns:minmax(0,1fr)}#tp{grid-template-columns:92px minmax(0,1fr);gap:8px 12px}#tp .pic{height:72px}}
+</style>
+<section id="tech-view" class="wrap" hidden>
+  <div class="hd"><h1 id="tt" tabindex="-1">Technician report</h1><a class="btn" style="background:var(--card)" href="#app">Open tablet view</a></div>
+  <div class="te">
+    <div class="box" id="rbox">
+    <div id="picker"><div class="hd"><h2 id="ph">Which printer did you work on?</h2><button type="button" class="btn" id="p-back" hidden></button></div>
+      <input id="p-q" type="search" placeholder="Name, serial number, IP or model" aria-label="Find the printer">
+      <div class="seg" id="p-loc" role="group" aria-label="Location"></div><div id="p-list"></div></div>
+    <form id="rf" hidden><input type="hidden" id="r-printer" name="printer_id">
+      <div class="w" id="tp"></div>
+      <label>Type<select id="r-type" name="type"><option>Repair</option><option>Maintenance</option></select></label>
+      <label>Date of visit<input id="r-date" name="date" type="date" required></label>
+      <label class="w">Problem or job<input id="r-title" name="title" maxlength="120" placeholder="Paper jams in tray 2" required></label>
+      <label class="w">Findings<small class="dim">What you saw and what caused it</small><textarea id="r-findings" name="findings" rows="3" required></textarea></label>
+      <div class="w ph" data-ph="findings" role="group" aria-label="Photos of the fault"></div>
+      <label class="w">Repair<small class="dim">What you did. Leave empty if nothing was done yet</small><textarea id="r-work" name="work" rows="3"></textarea></label>
+      <div class="w ph" data-ph="work" role="group" aria-label="Photos after the repair"></div>
+      <label class="w">Suggestion<small class="dim">What should happen next, such as a part to order. Optional</small><textarea id="r-suggestion" name="suggestion" rows="2"></textarea></label>
+      <label>Result<select id="r-outcome" name="outcome" required><option value="">Choose one</option><option value="fixed">Fixed</option><option value="follow_up">Working, needs follow-up</option><option value="not_fixed">Not fixed</option></select></label>
+      <label>Parts replaced (optional)<input id="r-parts" name="parts" maxlength="200"></label>
+      <label>Technician<input id="r-by" name="by" maxlength="80" autocomplete="name" required></label>
+      <label>Next maintenance (optional)<input id="r-next" name="next_service" type="date"></label>
+      <p class="w offline" id="r-err" role="alert" hidden></p>
+      <div class="w acts"><button class="btn main" id="r-save">Save report</button><button type="button" class="btn" id="r-clear">Discard</button></div>
+    </form></div>
+    <div><div class="box"><h2>Needs a visit</h2><ul class="job" id="visits"></ul></div>
+    <div class="box"><h2>Open suggestions</h2><ul class="job" id="sugg"></ul></div></div>
+  </div>
+  <div class="box"><h2>Recent reports</h2><ul class="rp" id="recent"></ul></div>
+</section>
+
+<style>
+.ph{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}.ph .t{position:relative;width:104px;height:104px}.ph img,.pt img{width:100%;height:100%;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.ph .t>button:last-child{position:absolute;top:-8px;right:-8px;width:44px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center}.ph .t>button:last-child svg{width:28px;height:28px;border-radius:50%;background:#fff}
+.zoom{border:0;background:none;padding:0;width:100%;height:100%;display:block}
+#rf .ph label.ad,.ph label.ad{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:104px;height:104px;border:2px dashed var(--act);border-radius:8px;color:var(--act);font-weight:600;font-size:14px;text-align:center;line-height:1.2;cursor:pointer;background:var(--card)}.ph .ad svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#rf .ph .ad input,.wf .ph .ad input,.ph .ad input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;padding:0}.ph .ad:focus-within{outline:3px solid var(--act);outline-offset:2px}
+.pt{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}.pt button{width:92px;height:92px}
+#big{border:0;padding:0;background:#111;color:#fff;border-radius:10px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:hidden}#big::backdrop{background:#000c}#big img{display:block;max-width:calc(100vw - 24px);max-height:calc(100vh - 92px);margin:auto}#big div{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 12px 10px 18px}#big button{min-height:44px;border:1px solid #fff;border-radius:6px;background:none;color:#fff;padding:0 16px;font-weight:600}
+/* Technician view for a tablet or phone: large targets, tabs under the thumb, side rail in landscape */
+body.app .top,body.app footer{display:none}body.app{padding-bottom:84px}body.app #msg{bottom:96px}
+#app-view{max-width:980px;margin:auto;padding:20px max(16px,3vw) 24px;font-size:18px}#app-view small{font-size:15px}
+#ap-nav{position:fixed;z-index:5;inset:auto 0 0;background:var(--bar);display:flex}#ap-nav a{flex:1;color:#fff;text-decoration:none;display:grid;justify-items:center;align-content:center;gap:3px;min-height:70px;font-size:14px;font-weight:600;border-top:4px solid transparent}
+#ap-nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}#ap-nav [aria-current]{background:#fff;color:#17191a}#ap-nav :focus-visible{outline-color:#9fd0f5;outline-offset:-4px}
+.wait{background:#f3c14b;color:#17191a;border-radius:8px;padding:12px 16px;font-weight:600;margin-bottom:16px}
+#app-view .hd{margin-bottom:14px}#app-view h2.lo{font-size:20px;margin:22px 0 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+.jc{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;color:inherit;text-decoration:none;min-height:116px}.jc:hover,.jc:active{border-color:var(--act);box-shadow:0 0 0 1px var(--act)}
+.jc .pic{background:none;padding:0;height:84px}.jc b,.jc small{display:block}.jc b{font-size:21px;line-height:1.2}.jc .st{font-size:16px;margin-top:4px}.jc .take{margin-top:4px;color:var(--ink);font-weight:500}
+.big{display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:10px;border:2px solid var(--act);background:var(--card);color:var(--act);font-weight:700;font-size:19px;padding:8px 20px;text-decoration:none;text-align:center;line-height:1.2}.big.go{background:var(--act);color:#fff}
+#app-view .find{height:56px;width:100%;font-size:18px;border:1px solid var(--dim);border-radius:10px;background:var(--card);padding:0 16px;margin-bottom:12px}
+#app-view .seg button{min-height:50px;padding:0 18px}#app-view .box{margin-bottom:14px}
+.who{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px 24px;align-items:center}.who .pic{background:none;padding:0;height:150px}.who h1{margin:2px 0 4px}.who .sn{font-size:20px;font-weight:700;margin-top:8px}
+.bar2{position:fixed;z-index:6;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px max(16px,3vw)}.bar2>div{max-width:920px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
+.steps{display:flex;gap:6px;margin:8px 0 18px}.steps i{flex:1;height:8px;border-radius:4px;background:var(--line)}.steps .on{background:var(--act)}
+.wf{display:grid;gap:18px}.wf label{display:grid;gap:6px;font-weight:600}.wf input,.wf textarea{font:inherit;font-weight:400;font-size:18px;color:inherit;border:1px solid var(--dim);border-radius:10px;background:var(--card);padding:12px 14px;min-height:56px;width:100%}
+.tap{display:flex;flex-wrap:wrap;gap:8px}.tap button{min-height:50px;border:1px solid var(--dim);border-radius:25px;background:var(--card);padding:0 18px;font-size:17px}.tap [aria-pressed=true]{background:var(--act);border-color:var(--act);color:#fff}
+.opt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.opt button{min-height:76px;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:10px;font-weight:600;display:grid;justify-items:center;align-content:center;gap:4px}.opt svg{width:26px;height:26px}.opt [aria-pressed=true]{border-color:var(--act);box-shadow:0 0 0 1px var(--act);background:var(--soft)}.opt.two2{grid-template-columns:repeat(2,minmax(0,1fr))}.opt.two2 button{min-height:56px}
+@media(min-width:900px){body.app{padding:0 0 0 112px}body.app.rep{padding:0 0 90px}body.app #msg{bottom:20px}#ap-nav{inset:0 auto 0 0;width:112px;flex-direction:column;justify-content:center}#ap-nav a{flex:none;min-height:96px;border:0}}
+body.rep{padding-bottom:100px}
+@media(max-width:560px){.who{grid-template-columns:110px minmax(0,1fr);gap:8px 14px}.who .pic{height:92px}.opt:not(.two2){grid-template-columns:minmax(0,1fr)}.opt:not(.two2) button{min-height:58px;display:flex;justify-content:flex-start;align-items:center;padding:0 16px;gap:12px}}
+</style>
+<section id="app-view" hidden></section>
+<style>
+.pg{padding-block:26px 56px}.pg>.hd{margin-bottom:18px}.nar{max-width:760px}
+.pf{display:grid;gap:18px;margin-top:16px}.pf label{display:grid;gap:4px;font-weight:600}.pf input,.pf textarea,.pg select{font:inherit;font-weight:400;font-size:16px;color:inherit;border:1px solid var(--dim);border-radius:6px;background:var(--card);padding:10px 12px;min-height:48px;width:100%}.pg .hd select{width:auto}
+.pf .opt{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}.pf .opt button{min-height:58px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:16px}.kp div{box-shadow:0 0 0 1px var(--line);padding:16px 18px}.kp b{display:block;font-size:28px;line-height:1.15;font-weight:700}.kp small{display:block}
+.mh{display:flex;gap:2px;font-size:14px;color:var(--dim);padding-top:6px;text-align:center}.mh span{flex:1}.mh b{display:block;color:var(--ink);font-weight:600}.mg .cols{gap:12px;margin-top:34px;height:220px}.mg .mh{gap:12px}.mg .on i{background:var(--ink)}
+.scroll{overflow-x:auto}.tb{width:100%;border-collapse:collapse}.tb th{font-size:14px;font-weight:600;text-align:right;border-bottom:2px solid var(--ink);padding:10px 12px;vertical-align:bottom}.tb td{text-align:right;border-bottom:1px solid var(--line);padding:10px 12px;white-space:nowrap}.tb th:first-child,.tb td:first-child{text-align:left;padding-left:0;white-space:normal}.tb small{display:block}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.tabs a{display:flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:inherit;text-decoration:none}.tabs [aria-current]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ml li{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:8px 18px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.ml li:last-child{border:0}.ml .pic{background:none;padding:0;height:62px}.ml svg:not(.pr):not(.st svg){max-width:84px}.ml b,.ml small{display:block}.ml .pg2{display:flex;flex-wrap:wrap;gap:8px}
+#dlg{max-height:calc(100vh - 32px);overflow:auto}#dlg fieldset{border:0;padding:0;margin:0;display:grid;gap:4px}#dlg legend{font-weight:600;font-size:15px;padding:0 0 4px}#dlg .ck{display:flex;gap:10px;align-items:center;font-weight:400;min-height:40px}#dlg .ck input{width:20px;min-height:20px;height:20px;flex:none}#ph-pre .pic{background:var(--soft);height:120px;border-radius:8px}
+#dlg.wide{width:min(900px,calc(100vw - 24px));padding:0;overflow:hidden}#dlg.wide form{display:flex;flex-direction:column;gap:0;max-height:calc(100vh - 34px)}
+#dlg.wide h2{font-size:24px;padding:20px 28px 16px;border-bottom:1px solid var(--line)}#dlg.wide .acts{margin:0;padding:14px 28px;border-top:1px solid var(--line);justify-content:flex-end;flex-direction:row-reverse;justify-content:flex-start}#dlg.wide [role=alert]{padding:10px 28px 0;font-weight:600}
+.ap{display:grid;grid-template-columns:290px minmax(0,1fr);overflow:auto;flex:1 1 auto}
+.ap .side{background:var(--soft);border-right:1px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.ap .shot{width:100%;height:190px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:hidden}.ap .shot svg,.ap .shot img{max-width:100%;height:164px;object-fit:contain}
+.ap .side b{font-size:20px;line-height:1.2;overflow-wrap:anywhere}.ap .side small{display:block}
+#dlg .ap .up{display:flex;justify-content:center;align-items:center;width:100%;min-height:46px;border:1px solid var(--act);border-radius:6px;color:var(--act);background:var(--card);font-weight:600;font-size:16px;cursor:pointer;position:relative}.ap .up input{position:absolute;inset:0;opacity:0;cursor:pointer}.ap .up:focus-within{outline:3px solid var(--act);outline-offset:2px}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}.kinds button{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 4px;font-size:13px;line-height:1.2;min-height:74px}.kinds svg{height:42px;max-width:100%;display:block;margin:0 auto 2px}.kinds [aria-pressed=true]{border-color:var(--act);box-shadow:0 0 0 1px var(--act)}
+.lnk{border:0;background:none;color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 4px}
+.ap .main{padding:24px 28px;display:grid;gap:20px;align-content:start}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.g2 .w{grid-column:1/-1}
+.facts{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr) auto;gap:4px 18px;align-items:center;background:var(--soft);border-radius:8px;padding:12px 16px}.facts small,.facts b{display:block}.facts b{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.fits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px}
+.ap .tap button{min-height:44px;font-size:16px;padding:0 16px;border-color:var(--line)}.ap .tap [aria-pressed=true]{border-color:var(--act)}
+.ap details{border-top:1px solid var(--line)}.ap summary{min-height:52px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;list-style:none}.ap summary::before{content:"";width:9px;height:9px;border:solid var(--act);border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 4px}.ap details[open] summary::before{transform:rotate(45deg)}.ap summary::-webkit-details-marker{display:none}.ap summary small{font-weight:400}
+@media(max-width:720px){.ap{grid-template-columns:minmax(0,1fr)}.ap .side{order:2;border-right:0;border-top:1px solid var(--line);padding:16px 20px}.ap .shot{height:150px}.ap .shot svg,.ap .shot img{height:126px}.ap .main{padding:20px}#dlg.wide h2{padding:16px 20px 12px}#dlg.wide .acts{padding:12px 20px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.g2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.ml li{grid-template-columns:64px minmax(0,1fr)}.ml li>:last-child{grid-column:2;justify-self:start}.mh{font-size:13px}.mg .cols,.mg .mh{gap:6px}}
+@media print{body{background:#fff}.top,footer,#msg,.noprint{display:none!important}.pg{padding:0}.box,.kp{break-inside:avoid}.scroll{overflow:visible}}
+</style>
+<section id="problem-view" class="wrap pg nar" hidden></section><section id="monthly-view" class="wrap pg" hidden></section><section id="manage-view" class="wrap pg" hidden></section><section id="login-view" class="wrap pg nar" hidden></section>
+<nav id="ap-nav" aria-label="Technician" hidden>
+  <a href="#app" data-t="jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6a4.500 4.500 0 015.500-3.800L16.500 5.200l2.300 2.300 3-3A4.500 4.500 0 0116 10L7 19.500a2.200 2.200 0 01-3-3L13.500 8"/></svg>Jobs</a>
+  <a href="#app-printers" data-t="printers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"/></svg>Printers</a>
+  <a href="#app-stock" data-t="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9"/></svg>Stock</a>
+  <a href="#app-reports" data-t="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg>Reports</a>
+</nav>
+</main>
+<style>
+.mv{display:flex;gap:8px;grid-column:2/-1;margin-top:2px}.mv button,.pan .btn{min-height:44px}.mv button{border:1px solid var(--act);color:var(--act);background:none;border-radius:6px;padding:0 16px;font-weight:600}.mv button:disabled{border-color:var(--line);color:var(--dim);cursor:default}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.rp li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 20px;padding:16px 0;border-bottom:1px solid var(--line)}.rp li:last-child{border:0}.rp b,.rp small{display:block}.rp p{max-width:66ch}
+#dlg{width:min(480px,calc(100vw - 24px));border:1px solid var(--line);border-radius:10px;padding:22px 24px;background:var(--card);color:var(--ink)}#dlg::backdrop{background:#0007}
+#dlg form{display:grid;gap:14px}#dlg label{display:grid;gap:4px;font-weight:600;font-size:15px}
+#dlg input,#dlg select,#dlg textarea{font:inherit;font-weight:400;font-size:16px;color:inherit;min-height:44px;border:1px solid var(--dim);border-radius:6px;background:var(--card);padding:8px 12px;width:100%}
+#msg{position:fixed;z-index:8;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);background:var(--ink);color:#fff;border-radius:8px;padding:6px 8px 6px 18px;display:flex;gap:12px;align-items:center;min-height:52px}#msg button{min-height:44px;border:0;background:none;color:#9fd0f5;font-weight:600;padding:0 12px}
+@media(max-width:560px){.rp li{grid-template-columns:minmax(0,1fr)}.mv{grid-column:1/-1}.mv button{flex:1}}
+</style>
+<dialog id="dlg" aria-labelledby="dh"></dialog>
+<dialog id="big" aria-label="Photo"></dialog>
+<div id="msg" role="status" hidden></div>
+<footer class="wrap"><small id="sample">Sample data: these printers, readings and stock counts are invented. Pictures are generic drawings. Records you add here disappear when you reload.</small></footer>
+<div id="tip" hidden></div>
+
+<script>
+{
+/* ---------- Connect the backend here ----------
+   API_URL returns { updated_at, printers: [ {
+     id, name, location, model, online, last_seen, pages_total, panel_message,
+     image:    "/static/printers/m3145dn.png",        // your own photo; empty = generic drawing
+     kind:     "laser|mfp|ink",                       // which drawing to use when there is no photo
+     about,                                           // one or two sentences describing the printer
+     ip, mac, hostname, serial, asset_tag, firmware, purchased, warranty_until,
+     problems: [ { type: "jam|paper|door|service|other", text, since } ],
+     toner:    [ { color: "black|cyan|magenta|yellow", percent, days_left, part } ],
+     trays:    [ { name, paper, percent, capacity } ],
+     counters: { print, copy, scan, fax, mono, color },
+     daily:    [ { date: "YYYY-MM-DD", pages } ],      // last 30 days, oldest first
+     events:   [ { at, text } ],                       // newest first
+     next_service: "YYYY-MM-DD",
+     repairs:  [ { id, date: "YYYY-MM-DD", type: "Repair|Maintenance", title, findings, work, suggestion, suggestion_done,
+                   outcome: "fixed|follow_up|not_fixed", parts, by, pages,
+                   photos: [ { src: "/media/visits/12-1.jpg", of: "findings|work" } ] } ],
+     links:    [ { title, url, about } ],              // optional extras
+     requests: [ { id, problem, details, by, contact, at } ],   // open problems reported by staff
+     months:   [ { month: "YYYY-MM", pages, color, down_hours, toner_used: { "TK-3160": 1 } } ],  // oldest first
+     retired:  false
+   } ],
+   stock: [ { part, name, type: "Toner|Ink|Drum|Maintenance kit|Paper", color, fits: ["model"],
+              on_hand, reorder_at, shelf, price, updated_at } ],
+   found: [ { ip, model, serial, hostname, found_at } ],                 // seen on the network, not added yet
+   settings: { low_percent, alert_emails, scan_ranges },
+   user: { name, role: "admin|technician|manager" } }
+   The page only hides what a role can't use. The server must check the role on every request.
+   Answer 401 when nobody is signed in: the sign-in page then opens.
+   Send null for anything a printer does not report. Leave API_URL empty for sample data.
+
+   Saving (POST, JSON body, Django CSRF token sent as X-CSRFToken). Buttons stay hidden until a URL is set:
+     STOCK_URL   { part, change, printer_id, note }                                // change: 5 received, -1 used
+     REPAIR_URL  { printer_id, date, type, title, findings, work, suggestion, outcome, parts, by, next_service, client_id,
+                   photos: [ { src: "data:image/jpeg;base64,...", of } ] }   // up to 6, about 150 KB each; check they are images, then store as files
+                 // new report. A tablet may resend after losing signal, so ignore a client_id you already have
+                 { report_id, suggestion_done: true }                              // a suggestion was carried out
+     PROBLEM_URL  { printer_id, problem, details, by, contact, client_id }          // no sign-in; close these when a "fixed" report arrives
+     PUBLIC_URL   (GET) { printers: [ { id, name, location, model, kind, image } ] }  // no sign-in; for the problem page
+     PRINTER_URL  { id, name, location, ip, serial, model, kind, asset_tag, purchased, warranty_until, about, image, retired }
+                  // id null = new; image is a data: URL when a photo was chosen.   { ignore_ip } hides a found printer
+     ITEM_URL     { part, is_new, name, type, color, fits, reorder_at, shelf, price, on_hand }
+     SETTINGS_URL { low_percent, alert_emails, scan_ranges }
+     LOGIN_URL    { username, password }      LOGOUT_URL  {} */
+const API_URL = "", STOCK_URL = "", REPAIR_URL = "";
+const PROBLEM_URL = "", PUBLIC_URL = "", PRINTER_URL = "", ITEM_URL = "", SETTINGS_URL = "", LOGIN_URL = "", LOGOUT_URL = "";
+const REFRESH_SECONDS = 60, STALE_MINUTES = 10, NEED_DAYS = 30; let LOW_PERCENT = 10;
+
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const n = v => Number(v || 0).toLocaleString("en-GB"), sum = a => a.reduce((t, v) => t + v, 0);
+const has = v => v !== null && v !== undefined && v !== "", or = v => has(v) ? esc(v) : '<span class="dim">Not reported</span>';
+const INK = {black:"var(--k)", cyan:"var(--c)", magenta:"var(--m)", yellow:"var(--y)"}, cap = s => s[0].toUpperCase() + s.slice(1);
+const plural = (k, w) => `${n(k)} ${w}${k === 1 ? "" : "s"}`;
+const ago = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 6e4)); return m < 1 ? "less than a minute" : m < 60 ? plural(m, "minute") : m < 1440 ? plural(Math.round(m / 60), "hour") : plural(Math.round(m / 1440), "day"); };
+const local = s => { const [y, m, d] = s.split("-"); return new Date(y, m - 1, d); };
+const day = s => local(s).toLocaleDateString("en-GB", {weekday:"short", day:"numeric", month:"short"}), full = s => has(s) ? local(s).toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"}) : null;
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}-${String(d.getDate()).padStart(2, 0)}`;
+const web = u => /^(https?:\/\/|\/|data:image\/(png|jpeg|webp);)/i.test(u || "") ? u : "#home";
+const ICON = {
+  offline:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M6.5 6.5l7 7m0-7l-7 7" stroke="var(--card)" stroke-width="2.2"/></svg>',
+  attention:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1l9.5 17H.5z" fill="currentColor"/><path d="M10 7v5m0 2v2" stroke="var(--card)" stroke-width="2.2"/></svg>',
+  ok:'<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M5.5 10.5l3 3 6-7" fill="none" stroke="var(--card)" stroke-width="2.2"/></svg>'};
+let canStock = true, canRepair = true;
+const LABEL = {offline:"Offline", attention:"Attention", ok:"Ready"};
+const HELP = {
+  jam:"Open the tray and covers, pull the sheet out slowly with both hands, check for torn pieces, then close everything firmly.",
+  paper:"Load paper up to the fill line, set the guides against the stack and check the tray's paper size setting.",
+  door:"Open each cover and close it again until it clicks. Check that no cartridge is sitting out of place.",
+  service:"Note the code on the printer's screen and call your service provider.",
+  other:"Check the message on the printer's screen."};
+
+/* Generic printer drawings, lit from the left */
+const P0 = '<ellipse cx="102" cy="137" rx="82" ry="6" fill="#0003"/>', LED = s => `<circle cx="0" cy="0" r="2.6" fill="${{ok:"#3fbf6b",attention:"#f2a81d",offline:"#7b8183"}[s]}"/>`;
+const ART = {
+ laser:s => `${P0}<path d="M34 54l12-14h108l12 14z" fill="#f7f8f7"/><path d="M58 52l8-9h62l8 9z" fill="#3b4144"/><path d="M68 46l5-26h50l5 26z" fill="#fff" stroke="#c4c9c9"/><path d="M79 28h38M78 34h28" stroke="#b9bfc0" stroke-width="2"/><rect x="28" y="52" width="144" height="82" rx="7" fill="#e3e6e5"/><path d="M150 52h15a7 7 0 017 7v68a7 7 0 01-7 7h-15z" fill="#cdd2d1"/><rect x="28" y="64" width="122" height="30" fill="#f1f3f2"/><rect x="28" y="96" width="144" height="4" fill="#a9b0b0"/><rect x="38" y="104" width="112" height="24" rx="3" fill="#d6dad9"/><rect x="74" y="111" width="40" height="7" rx="3.5" fill="#6d7577"/><rect x="118" y="60" width="28" height="15" rx="2" fill="#2b3134"/><rect x="121" y="63" width="22" height="9" fill="#8fc7dc"/><g transform="translate(159 68)">${LED(s)}</g>`,
+ mfp:s => `${P0}<path d="M48 20h88l8 14H40z" fill="#4b5356"/><rect x="36" y="32" width="124" height="13" rx="4" fill="#5d6669"/><path d="M60 21l7-10h52l6 10z" fill="#fff" stroke="#c4c9c9"/><rect x="30" y="45" width="140" height="11" rx="3" fill="#f5f6f5"/><rect x="36" y="56" width="128" height="22" fill="#2e3437"/><path d="M58 76l8-13h66l8 13z" fill="#fff"/><path d="M70 68h50" stroke="#b9bfc0" stroke-width="2"/><rect x="30" y="76" width="140" height="58" rx="5" fill="#e3e6e5"/><path d="M150 76h15a5 5 0 015 5v48a5 5 0 01-5 5h-15z" fill="#cdd2d1"/><rect x="30" y="98" width="140" height="3" fill="#a9b0b0"/><rect x="38" y="81" width="112" height="14" rx="2" fill="#f1f3f2"/><rect x="38" y="105" width="112" height="23" rx="3" fill="#d6dad9"/><rect x="74" y="112" width="40" height="7" rx="3.5" fill="#6d7577"/><path d="M130 43h48l5 19h-48z" fill="#22282a"/><path d="M137 46h27l3 12h-27z" fill="#8fc7dc"/><g transform="translate(173 52)">${LED(s)}</g>`,
+ ink:s => `${P0}<path d="M38 60l8-10h108l8 10z" fill="#4b5356"/><rect x="28" y="60" width="144" height="13" rx="4" fill="#5d6669"/><rect x="28" y="73" width="144" height="59" rx="6" fill="#33393c"/><rect x="28" y="73" width="100" height="16" fill="#3f4649"/><rect x="60" y="75" width="34" height="12" rx="2" fill="#8fc7dc"/><g transform="translate(104 81)">${LED(s)}</g><rect x="42" y="98" width="76" height="17" rx="2" fill="#1b1f20"/><path d="M50 108h60l8 20H42z" fill="#fff" stroke="#c4c9c9"/><rect x="132" y="92" width="34" height="28" rx="3" fill="#dfe4e4"/>${["#1b1b1b","#0a9fd2","#d4147a","#eebf00"].map((c, i) => `<rect x="${135 + i * 7.5}" y="${[100,104,97,102][i]}" width="6" height="${[17,13,20,15][i]}" fill="${c}"/>`).join("")}`};
+const pic = p => has(p.image) ? `<img src="${esc(web(p.image))}" alt="${esc(p.model)}">` : `<svg class="pr" viewBox="14 6 176 140" role="img" aria-label="Drawing of a ${{laser:"laser printer",mfp:"multifunction printer",ink:"ink tank printer"}[p.kind] || "printer"}">${(ART[p.kind] || ART.laser)(state(p))}</svg>`;
+
+/* Half-circle gauge; the tick marks the low-toner limit */
+function gauge(t) {
+  const L = Math.PI * 40, a = Math.PI * (1 - LOW_PERCENT / 100), x = r => 50 + r * Math.cos(a), y = r => 50 - r * Math.sin(a), arc = "M10 50a40 40 0 0180 0", none = t.percent == null;
+  return `<div class="g"><svg viewBox="0 0 100 58" role="img" aria-label="${cap(t.color)} toner ${none ? "not reported" : t.percent + " percent"}"><path d="${arc}" fill="none" stroke="var(--line)" stroke-width="13" ${none ? 'stroke-dasharray="4 5"' : ""}/>${none ? "" : `<path d="${arc}" fill="none" stroke="${INK[t.color]}" stroke-width="13" stroke-dasharray="${L * t.percent / 100} 999"/><path d="M${x(32)} ${y(32)}L${x(49)} ${y(49)}" stroke="var(--bad)" stroke-width="2.5"/>`}<text x="50" y="52" text-anchor="middle" font-size="${none ? 20 : 24}">${none ? "?" : t.percent + "%"}</text></svg>${cap(t.color)}</div>`;
+}
+
+function sample() {
+  let seed = 11; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, now = Date.now(), at = min => new Date(now - min * 6e4).toISOString();
+  const M = {K:["Kyocera M3145dn","mfp","TK-3160","A black and white multifunction printer for busy offices. It prints, copies and scans on A4."],k:["Kyocera M2040dn","mfp","TK-1170","A compact black and white multifunction printer for a small team. It prints, copies and scans on A4."],C:["Kyocera M5526cdw","mfp","TK-5240","A colour multifunction printer with four separate toner cartridges. It prints, copies, scans and faxes on A4."],H:["HP M404dn","laser","CF259A","A black and white laser printer that only prints. It takes one cartridge."],E:["Epson L6290","ink","","A colour ink tank printer. It uses refillable ink instead of toner and does not report its levels."]};
+  const R = [["Accounts 1","Main office","K",150],["Accounts 2","Main office","K",95,"jam","Paper jam in tray 2",38],["Reception","Main office","H",42],["HR","Main office","k",58],["Procurement","Main office","K",120],["Boardroom","Main office","E",6],["ICT room","Main office","C",34],["Design desk","Main office","C",70],["Sales 1","Sales wing","K",135],["Sales 2","Sales wing","H",64],["Customer desk","Sales wing","H",88,"paper","Tray 1 is empty",12],["Marketing","Sales wing","C",52],["Dispatch 1","Warehouse","K",240],["Dispatch 2","Warehouse","K",210,"off","",145],["Receiving","Warehouse","k",110],["Stores","Warehouse","H",47],["Weighbridge","Warehouse","H",73],["Production office","Factory","k",85],["Quality lab","Factory","k",39],["Maintenance","Factory","H",18],["Packing line A","Factory","K",160],["Packing line B","Factory","K",145],["Shift leaders","Factory","H",4],["Clinic","Factory","H",15,"off","",3100]];
+  const low = {4:4, 8:9, 12:3, 20:13, 7:11, 16:24};
+  const JOBS = [["Repair","Repeated paper jams","The pickup roller is worn smooth and slips on the sheet.","Replaced the pickup roller and cleaned the paper path.","Keep one spare pickup roller on the shelf.","Pickup roller","John Doe","fixed"],["Maintenance","Routine service","Paper dust on the rollers. Glass marked but not scratched.","Cleaned the rollers and glass and updated the firmware.","Move the printer away from the open window to cut dust.","","John Doe","fixed"],["Repair","Faded print on one side","The drum is worn on the left edge.","Replaced the drum unit and ran a calibration.","Order a spare drum. This printer goes through them quickly.","Drum unit","John Doe","follow_up"],["Repair","Dropping off the network","The cable clip was broken, so the plug worked loose.","Replaced the network cable and set a fixed IP address.","","Network cable","John Doe","fixed"],["Maintenance","Routine service","Loose toner around the cartridge bay. Everything else in good order.","Vacuumed the toner, cleaned the sensors and printed a test page.","Show users how to seat the cartridge properly.","","John Doe","fixed"],["Repair","Tray 2 not detected","The paper size sensor reads only some of the time.","Reseated the tray. It works for now.","Order a tray sensor and book the service provider.","","John Doe","follow_up"]];
+  const back = d => { const x = new Date(); x.setDate(x.getDate() - d); return iso(x); };
+  const history = (i, vol, total) => { let d = 12 + i * 7 % 60; const out = Array.from({length:i === 22 ? 0 : 2 + i % 3}, (_, k) => { const [type, title, findings, work, suggestion, parts, by, outcome] = JOBS[(i + k) % 6], x = {id:`${i + 1}-${k}`, date:back(d), type, title, findings, work, suggestion, suggestion_done:k > 0 || i % 4 !== 1, outcome, parts, by, pages:Math.max(100, Math.round(total - d * vol * .75)), d}; d += 70 + (i * 13 + k * 29) % 90; return x; });
+    const m = out.find(x => x.type === "Maintenance"); return {repairs:out.map(({d, ...x}) => x), next_service:m ? back(m.d - 180) : null}; };
+  const S = [["TK-3160","Black toner","Toner","black",["K"],2,2,"Shelf A1",2900],["TK-5240M","Magenta toner","Toner","magenta",["C"],0,1,"Shelf A2",19000],["TK-5240Y","Yellow toner","Toner","yellow",["C"],1,1,"Shelf A2",26000],["TK-5240K","Black toner","Toner","black",["C"],3,1,"Shelf A2",26000],["TK-5240C","Cyan toner","Toner","cyan",["C"],2,1,"Shelf A2",26000],["TK-1170","Black toner","Toner","black",["k"],4,2,"Shelf A1",12000],["CF259A","Black toner","Toner","black",["H"],5,2,"Shelf A3",8000],["DK-1150","Drum unit","Drum",null,["k"],1,0,"Shelf B1",70000],["A4-80","A4 paper, 80 gsm, box of 5 reams","Paper",null,Object.keys(M),14,6,"Store room",1500]];
+  return {updated_at:at(1), found:[{ip:"192.0.2.60", model:"Kyocera M2040dn", serial:"SAMPLE2001", hostname:"KM7F21A0", found_at:at(700)}], settings:{low_percent:10, alert_emails:"ict@example.com", scan_ranges:"192.0.2.0/24"}, user:{name:"John Doe", role:"admin"},
+  stock:S.map(([part, name, type, color, fits, on_hand, reorder_at, shelf, mins]) => ({price:{"TK-3160":9500,"TK-1170":7800,CF259A:11200,"DK-1150":14500,"A4-80":3200}[part] || 10800, part, name, type, color, fits:fits.map(k => M[k][0]), on_hand, reorder_at, shelf, updated_at:at(mins)})), printers:R.map(([name, location, mk, vol, st, prob, mins], i) => {
+    const [model, kind, part, about] = M[mk], off = st === "off", od = off ? Math.floor(mins / 1440) : -1, C = mk === "C", E = mk === "E", H = mk === "H", total = Math.round(vol * (300 + r() * 900));
+    const daily = Array.from({length:30}, (_, k) => { const b = 29 - k, d = new Date(); d.setDate(d.getDate() - b); const w = d.getDay(); return {date:iso(d), pages:Math.round(vol * (off && b < od ? 0 : w === 0 ? .04 : w === 6 ? .3 : 1) * (.65 + r() * .7) * (b ? 1 : .55))}; });
+    const toner = (C || E ? ["black","cyan","magenta","yellow"] : ["black"]).map((c, j) => { if (E) return {color:c, percent:null, days_left:null, part:null}; const L = low[i], hit = L && j === (i === 7 ? 2 : 0);
+      return {color:c, percent:hit ? Math.max(2, Math.round(L * 1.7)) : Math.round(35 + r() * 60), days_left:hit ? L : Math.round(34 + r() * 70), part:C ? part + {black:"K",cyan:"C",magenta:"M",yellow:"Y"}[c] : part}; });
+    const copy = H ? null : Math.round(total * .3), fax = C ? Math.round(total * .01) : null, color = C || E ? Math.round(total * .4) : 0;
+    const Y = {"TK-3160":12500,"TK-1170":7200,"TK-5240":3500,"CF259A":3000}[part], months = Array.from({length:6}, (_, k) => { const m = new Date(); m.setDate(1); m.setMonth(m.getMonth() - 5 + k); const month = iso(m).slice(0, 7), pg = k === 5 ? sum(daily.filter(d => d.date.startsWith(month)).map(d => d.pages)) : Math.round(vol * 23 * (.8 + r() * .4)), used = {};
+      if (Y) for (const c of C ? ["K","C","M","Y"] : [""]) { const q = Math.floor(pg / Y + .15 + r() * .85); if (q) used[part + c] = q; }
+      return {month, pages:pg, color:C || E ? Math.round(pg * .4) : 0, down_hours:off && k === 5 ? Math.round(mins / 60) : r() > .7 ? Math.round(1 + r() * 9) : 0, toner_used:used}; });
+    return {...history(i, vol, total), months, requests:i === 11 ? [{id:"q1", problem:"Faded or dirty print", details:"Grey stripes down the right side of every page.", by:"Jane Doe", contact:"Extension 214", at:at(95)}] : [], id:i + 1, name, location, model, kind, about, image:"", online:!off, last_seen:at(off ? mins : 1), pages_total:total, panel_message:off ? null : prob || "Ready to print.",
+      ip:`192.0.2.${i + 11}`, mac:`02:00:00:00:00:${(i + 17).toString(16)}`, hostname:"PRN-" + name.toUpperCase().replace(/ /g, "-"), serial:"SAMPLE" + (1000 + i * 37), asset_tag:"PR-" + String(i + 1).padStart(3, 0), firmware:E ? null : `2.${i % 5}.${i % 3}`, purchased:`${2021 + i % 4}-0${1 + i % 9}-14`, warranty_until:`${2024 + i % 4}-0${1 + i % 9}-13`,
+      problems:st && !off ? [{type:st, text:prob, since:at(mins)}] : [], toner,
+      trays:[{name:"Tray 1", paper:"A4, plain", percent:st === "paper" ? 0 : [100,75,50,25][i % 4], capacity:250}, ...(E ? [] : [{name:"Tray 2", paper:"A4, plain", percent:[75,100,50][i % 3], capacity:H ? 250 : 500}])],
+      counters:{print:total - (copy || 0) - (fax || 0), copy, scan:H ? null : Math.round(total * .22), fax, mono:total - color, color}, daily,
+      events:[off && {at:at(mins), text:"Stopped responding on the network"}, prob && {at:at(mins), text:prob}, {at:at(4000 + r() * 3000), text:"Paper added to tray 1"}, {at:at(11000 + r() * 9000), text:E ? "Ink tank refilled" : "Toner replaced"}, {at:at(24000 + r() * 9000), text:"Paper jam cleared"}].filter(Boolean)};
+  })};
+}
+
+let data = null, status = "";
+const lows = p => p.toner.filter(t => t.percent != null && t.percent <= LOW_PERCENT), lowest = p => Math.min(101, ...p.toner.filter(t => t.percent != null).map(t => t.percent)), pages = p => sum(p.daily.map(d => d.pages));
+const asks = p => (p.requests || []).filter(r => !r.done);
+const state = p => !p.online ? "offline" : p.problems.length || asks(p).length || lows(p).length ? "attention" : "ok";
+const why = p => !p.online ? p.last_seen ? `No reply for ${ago(p.last_seen)}` : "No reading yet" : p.problems[0]?.text || (asks(p).length ? `Staff reported ${asks(p)[0].problem.toLowerCase()}` : "") || (lows(p).length ? `${cap(lows(p)[0].color)} toner is low` : "Ready to print");
+const badge = p => { const s = state(p); return `<span class="st ${s}">${ICON[s]}${s === "ok" ? LABEL[s] : LABEL[s] + ": " + esc(why(p)).replace(/^./, c => c.toLowerCase())}</span>`; };
+
+function drawHome() {
+  const q = $("q").value.trim().toLowerCase(), loc = $("loc").value, base = data.printers.filter(p => (!loc || p.location === loc) && (!q || [p.name, p.model, p.location, p.ip, p.serial, p.hostname].join(" ").toLowerCase().includes(q)));
+  $("seg").innerHTML = [["","All"],["offline","Offline"],["attention","Attention"],["ok","Ready"]].map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${k === status}">${k ? `<span class="${k}">${ICON[k]}</span>` : ""}${l} <b>${base.filter(p => !k || state(p) === k).length}</b></button>`).join("");
+  const f = {state:p => ["offline","attention","ok"].indexOf(state(p)), toner:lowest, name:() => 0, pages:p => -pages(p)}[$("sort").value];
+  const list = base.filter(p => !status || state(p) === status).sort((a, b) => f(a) - f(b) || a.name.localeCompare(b.name));
+  $("grid").innerHTML = list.map(p => `<a class="pc${p.online ? "" : " gone"}" href="#printer-${esc(p.id)}"><div class="pic">${pic(p)}</div><div class="pb"><h2>${esc(p.name)}</h2><small>${esc(p.model)}</small><small>${esc(p.location)}, ${esc(p.ip)}</small>${badge(p)}</div><div class="gs">${p.toner.map(gauge).join("")}</div></a>`).join("") || `<p class="none">${data.printers.length ? "No printers match. Clear the search or choose another filter." : "No printers found yet. They appear here after the first scan."}</p>`;
+}
+
+/* Generic pictures for stock items */
+function box(k) {
+  const c = INK[k.color] || "#6d7577", sh = '<ellipse cx="50" cy="65" rx="42" ry="4" fill="#0002"/>';
+  if (k.type === "Paper") return `<svg viewBox="0 0 100 72" aria-hidden="true">${sh}<path d="M16 24l10-10h58l-8 10z" fill="#f4f5f4" stroke="#c4c9c9"/><path d="M76 24l8-10v40l-8 10z" fill="#aeb5b5"/><rect x="16" y="24" width="60" height="40" fill="#e3e6e5"/><rect x="16" y="36" width="60" height="16" fill="#005a9c"/><text x="46" y="48.500" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">A4</text></svg>`;
+  if (k.type === "Ink") return `<svg viewBox="0 0 100 72" aria-hidden="true">${sh}<rect x="42" y="6" width="16" height="12" rx="2" fill="#3b4144"/><path d="M38 18h24l6 10v32a5 5 0 01-5 5H37a5 5 0 01-5-5V28z" fill="#e3e6e5"/><rect x="32" y="34" width="36" height="20" fill="${c}"/></svg>`;
+  if (k.type === "Drum") return `<svg viewBox="0 0 100 72" aria-hidden="true">${sh}<rect x="8" y="22" width="84" height="38" rx="5" fill="#3b4144"/><rect x="16" y="30" width="68" height="17" fill="#3f9f9a"/><rect x="16" y="30" width="68" height="5" fill="#7cc7c1"/><rect x="38" y="52" width="24" height="5" rx="2.500" fill="#6d7577"/></svg>`;
+  return `<svg viewBox="0 0 100 72" aria-hidden="true">${sh}<path d="M10 26l8-10h66l8 10z" fill="#5d6669"/><rect x="6" y="26" width="88" height="34" rx="5" fill="#33393c"/><path d="M84 26h5a5 5 0 015 5v24a5 5 0 01-5 5h-5z" fill="#22282a"/><rect x="14" y="34" width="50" height="18" rx="2" fill="#f4f5f4"/><rect x="14" y="34" width="14" height="18" fill="${c}"/><path d="M34 40h24M34 46h16" stroke="#a9b0b0" stroke-width="2"/></svg>`;
+}
+const item = part => part && (data.stock || []).find(k => k.part === part);
+const needs = k => data.printers.flatMap(p => p.toner.filter(t => t.part === k.part && t.days_left != null && t.days_left <= NEED_DAYS).map(t => ({p, d:t.days_left}))).sort((a, b) => a.d - b.d);
+const level = k => k.on_hand <= 0 ? "offline" : k.on_hand <= k.reorder_at || k.on_hand < needs(k).length ? "attention" : "ok";
+const shelf = t => { const k = item(t.part); return !k ? "" : k.on_hand > 0 ? `${n(k.on_hand)} in stock${k.shelf ? `, ${k.shelf}` : ""}.` : "None in stock. Order it now."; };
+let kstatus = "";
+function drawStock() {
+  if (!data.stock) { $("kseg").innerHTML = ""; $("stock").innerHTML = '<li class="none">No stock records yet. Add a "stock" list to the API to fill this page.</li>'; return; }
+  const keep = $("kind").value; $("kind").innerHTML = '<option value="">All types</option>' + [...new Set(data.stock.map(k => k.type))].sort().map(t => `<option>${esc(t)}</option>`).join(""); $("kind").value = keep; if ($("kind").selectedIndex < 0) $("kind").value = "";
+  const q = $("kq").value.trim().toLowerCase(), type = $("kind").value, base = data.stock.filter(k => (!type || k.type === type) && (!q || [k.part, k.name, k.type, ...k.fits].join(" ").toLowerCase().includes(q)));
+  const L = {offline:"Out of stock", attention:"Order now", ok:"Enough"}, rank = k => Object.keys(L).indexOf(level(k));
+  $("kseg").innerHTML = [["","All"], ...Object.entries(L)].map(([s, l]) => `<button type="button" data-k="${s}" aria-pressed="${s === kstatus}">${s ? `<span class="${s}">${ICON[s]}</span>` : ""}${l} <b>${base.filter(k => !s || level(k) === s).length}</b></button>`).join("");
+  $("stock").innerHTML = base.filter(k => !kstatus || level(k) === kstatus).sort((a, b) => rank(a) - rank(b) || a.part.localeCompare(b.part)).map(k => { const s = level(k), w = needs(k), order = Math.max(w.length, k.reorder_at + 1) - k.on_hand;
+    return `<li class="sr">${box(k)}<div><h2>${esc(k.part)}</h2><p>${esc(k.name)}</p><small>Fits ${k.fits.length > 3 ? "all printers" : esc(k.fits.join(", "))}</small></div>
+    <div class="need"><p>${w.length ? `<b>${plural(w.length, "printer")}</b> ${w.length === 1 ? "needs" : "need"} it within ${NEED_DAYS} days: ${w.map(x => `<a href="${document.body.classList.contains("app") ? `#app-printer-${esc(x.p.id)}` : `#printer-${esc(x.p.id)}-supplies`}">${esc(x.p.name)}</a> (${plural(x.d, "day")})`).join(", ")}` : `<span class="dim">${k.type === "Toner" ? `No printer needs it within ${NEED_DAYS} days` : "Need is not tracked for this item"}</span>`}</p></div>
+    <div class="num"><span class="qty">${n(k.on_hand)}</span><small>in stock</small></div>
+    <div class="sts"><span class="st ${s}">${ICON[s]}${L[s]}</span><small>${s === "ok" ? `Reorder at ${n(k.reorder_at)}` : `Order at least ${n(order)}`}</small><small>${esc(k.shelf || "No shelf set")}, changed ${ago(k.updated_at)} ago</small></div>${canStock ? `<div class="mv"><button type="button" data-move="in" data-part="${esc(k.part)}" aria-label="Received ${esc(k.part)}">Received</button><button type="button" data-move="out" data-part="${esc(k.part)}" aria-label="Used ${esc(k.part)}"${k.on_hand > 0 ? "" : " disabled"}>Used</button></div>` : ""}</li>`; }).join("") || '<li class="none">No supplies match. Clear the search or choose another filter.</li>';
+}
+
+const kv = rows => `<dl class="kv num">${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`;
+function chart(daily) {
+  if (!daily.length) return '<p class="dim">No readings yet.</p>';
+  const max = Math.max(1, ...daily.map(d => d.pages)), step = 10 ** Math.floor(Math.log10(max)), top = Math.ceil(max / step * 2) / 2 * step;
+  return `<div class="cols" data-max="${n(top)}" role="img" aria-label="Pages per day, highest ${n(max)}">${daily.map(d => `<div data-tip="${esc(day(d.date))}: ${plural(d.pages, "page")}"><i style="height:${d.pages / top * 100}%"></i></div>`).join("")}</div><div class="ends"><span>${esc(day(daily[0].date))}</span><span>Today so far</span></div>`;
+}
+const trays = p => p.trays.map(t => `<div class="tray num"><div><b>${esc(t.name)}</b><small>${esc(t.paper)}</small></div><div class="track">${t.percent == null ? "" : `<i style="width:${t.percent}%"></i>`}</div><small>${t.percent == null ? "Not reported" : t.percent === 0 ? "Empty" : `about ${n(Math.round(t.capacity * t.percent / 100))} sheets`}</small></div>`).join("") || '<p class="dim">This printer does not report its trays.</p>';
+const askList = p => asks(p).map(r => [`${r.problem}, reported by ${r.by || "staff"} ${ago(r.at)} ago`, `${r.details || "No details given."}${r.contact ? ` Contact: ${r.contact}.` : ""}`]);
+const seen = p => p.online || !p.last_seen ? "" : `<p class="dim">Last reading, ${ago(p.last_seen)} ago.</p>`;
+function links(p) {
+  const b = p.model.split(" ")[0], site = {Kyocera:"https://www.kyoceradocumentsolutions.com/", HP:"https://support.hp.com/", Epson:"https://epson.com/support"}[b];
+  return [{title:"Printer's own web page", url:`http://${p.ip}/`, about:"Change settings, scan destinations and passwords on the printer itself. Works only on the same network, and the printer asks for its admin login."},
+    site && {title:`${b} support`, url:site, about:"Drivers, firmware and service information from the manufacturer."},
+    {title:"Find the user guide", url:"https://www.google.com/search?q=" + encodeURIComponent(p.model + " user guide pdf"), about:`Search the web for the ${p.model} manual.`}, ...(p.links || [])].filter(Boolean);
+}
+const MENU = {status:"Device status", supplies:"Supplies", paper:"Paper trays", counters:"Page counters", info:"Device information", repairs:"Repair history", events:"Event log", links:"Links and support"};
+const OF = {findings:"What was found", work:"After the repair"};
+const thumbs = (L, of) => { const T = (L || []).filter(h => h.of === of); return T.length ? `<span class="pt">${T.map((h, i) => `<button type="button" class="zoom" data-big="${OF[of]}" aria-label="Open photo ${i + 1}: ${OF[of].toLowerCase()}"><img src="${esc(web(h.src))}" alt="" loading="lazy"></button>`).join("")}</span>` : ""; };
+const RESULT = {fixed:["ok","Fixed"], follow_up:["attention","Needs follow-up"], not_fixed:["offline","Not fixed"]};
+const rec = (x, p) => { const r = RESULT[x.outcome]; return `<li><div><b class="num">${esc(full(x.date))}</b><small>${esc(x.type)}</small>${r ? `<span class="st ${r[0]}">${ICON[r[0]]}${r[1]}</span>` : ""}</div><div class="rec">${p ? `<a href="#printer-${esc(p.id)}-repairs">${esc(p.name)}</a>` : ""}<b>${esc(x.title)}</b><dl>${[["Findings", x.findings, "findings"], ["Repair", x.work || "Nothing done yet", "work"], [`Suggestion${x.suggestion_done ? " (done)" : ""}`, x.suggestion]].filter(a => a[1]).map(([a, b, of]) => `<dt>${a}</dt><dd>${esc(b)}${thumbs(x.photos, of)}</dd>`).join("")}</dl><small class="num">${[x.parts && "Parts: " + esc(x.parts), has(x.pages) && `At ${n(x.pages)} pages`].filter(Boolean).join(". ")}</small>${x.by ? `<div class="by"><i aria-hidden="true">${esc(x.by.split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase())}</i><div><b>${esc(x.by)}</b><small>Technician, ${esc(full(x.date))}</small></div></div>` : ""}</div></li>`; };
+const VIEW = {
+ status(p) {
+  const fix = [...(p.online ? [] : [["Not responding", `${why(p)}. Check that it is switched on and the network cable is connected, then ping ${p.ip}.`]]), ...(p.online ? p.problems : []).map(x => [x.text, HELP[x.type] || HELP.other]), ...askList(p), ...lows(p).map(t => [`${cap(t.color)} toner is at ${t.percent}%`, `${t.days_left == null ? "" : `It should last about ${plural(t.days_left, "more day")}. `}${t.part ? `It takes ${t.part}. ${shelf(t)}` : "Have a replacement ready."}`])];
+  return (fix.length ? `<div class="box"><h3>What to do</h3><ul class="ln">${fix.map(([a, b]) => `<li><b>${esc(a)}</b><br>${esc(b)}</li>`).join("")}</ul></div>` : "") +
+  `<div class="two"><div class="box"><h3>Toner</h3>${seen(p)}<div class="gs">${p.toner.map(gauge).join("")}</div></div><div class="box"><h3>Paper</h3>${trays(p)}</div></div>
+  <div class="box"><h3>Current state</h3>${kv([["Status", LABEL[state(p)]], ["Message on screen", or(p.panel_message)], ["Pages today", n(p.daily.at(-1)?.pages)], ["Last checked", p.last_seen ? ago(p.last_seen) + " ago" : "Not yet"]])}</div>`; },
+ supplies: p => `<div class="box"><p class="dim">The red mark on each gauge is the ${LOW_PERCENT}% low limit. Days left are an estimate from recent use.</p>${seen(p)}${p.toner.map(t => `<div class="sup">${gauge(t)}<div><h3>${cap(t.color)}${t.part ? " " + esc(t.part) : ""}</h3><p>${t.percent == null ? "This printer does not report its level. Check it at the printer." : t.percent <= LOW_PERCENT ? "Low. Have a replacement ready." : t.days_left != null && t.days_left <= 14 ? "Order a replacement soon." : "No action needed."}</p>${t.days_left == null ? "" : `<p class="dim">About ${plural(t.days_left, "day")} left</p>`}${shelf(t) ? `<p><a href="#stock">${esc(shelf(t))}</a></p>` : ""}</div></div>`).join("")}</div>`,
+ paper: p => `<div class="box"><p class="dim">Levels are what the printer reports, usually in rough steps.</p>${seen(p)}${trays(p)}</div>`,
+ counters(p) { const c = p.counters || {}, v = x => x == null ? or(null) : n(x); return `<div class="box"><h3>${n(pages(p))} pages in the last 30 days</h3>${chart(p.daily)}</div><div class="two"><div class="box"><h3>By function</h3>${kv([["Printed", v(c.print)], ["Copied", v(c.copy)], ["Faxed", v(c.fax)], ["Scanned", v(c.scan)]])}</div><div class="box"><h3>By colour</h3>${kv([["Black and white", v(c.mono)], ["Colour", v(c.color)], ["Lifetime total", v(p.pages_total)]])}</div></div>`; },
+ info: p => `<div class="two"><div class="box"><h3>Device</h3>${kv([["Name", or(p.name)], ["Model", or(p.model)], ["Serial number", or(p.serial)], ["Firmware", or(p.firmware)]])}</div><div class="box"><h3>Network</h3>${kv([["IP address", or(p.ip)], ["Host name", or(p.hostname)], ["MAC address", or(p.mac)]])}</div></div><div class="box"><h3>Inventory record</h3>${kv([["Asset tag", or(p.asset_tag)], ["Location", or(p.location)], ["Purchased", or(full(p.purchased))], ["Warranty until", has(p.warranty_until) ? esc(full(p.warranty_until)) + (local(p.warranty_until) < new Date(new Date().setHours(0, 0, 0, 0)) ? " (ended)" : "") : or(null)], ["Toner parts", or(p.toner.map(t => t.part).filter(Boolean).join(", "))]])}</div>`,
+ repairs(p) {
+  const L = [...(p.repairs || [])].sort((a, b) => b.date.localeCompare(a.date)), m = L.find(x => x.type === "Maintenance"), year = new Date(); year.setFullYear(year.getFullYear() - 1);
+  const late = has(p.next_service) && p.next_service < iso(new Date()), count = L.filter(x => x.type === "Repair" && local(x.date) >= year).length;
+  return `<div class="box"><h3>Summary</h3>${kv([["Repairs, last 12 months", n(count)], ["Last maintenance", m ? esc(full(m.date)) : "None recorded"], ["Next maintenance", has(p.next_service) ? esc(full(p.next_service)) + (late ? ` <span class="st attention">${ICON.attention}Overdue</span>` : "") : "Not scheduled"]])}</div>
+  <div class="box"><div class="hd"><h3>Repairs and maintenance</h3>${canRepair ? `<a class="btn" href="#report-${esc(p.id)}">Write report</a>` : ""}</div><ul class="rp">${L.map(x => rec(x)).join("") || '<li class="dim">Nothing recorded yet.</li>'}</ul></div>`; },
+ events: p => `<div class="box"><ul class="ev">${p.events.map(e => `<li><small>${ago(e.at)} ago</small><span>${esc(e.text)}</span></li>`).join("") || "<li>Nothing recorded yet.</li>"}</ul></div>`,
+ links: p => `<div class="box"><ul class="ln">${links(p).map(l => `<li><a href="${esc(web(l.url))}" target="_blank" rel="noopener">${esc(l.title)}</a><br>${esc(l.about)}</li>`).join("")}</ul></div>`};
+
+function drawDevice(p, tab) {
+  $("dev-view").innerHTML = `<div class="dev"><div class="wrap${p.online ? "" : " gone"}"><div class="pic">${pic(p)}</div><div><h1 id="dt" tabindex="-1">${esc(p.name)}</h1><span class="dim">${esc(p.model)}, ${esc(p.location)}</span>${p.about ? `<p>${esc(p.about)}</p>` : ""}${badge(p)}<div class="acts"><a class="btn main" href="http://${esc(p.ip)}/" target="_blank" rel="noopener">Open printer's web page</a><a class="btn" href="#problem-${esc(p.id)}">Report a problem</a><a class="btn" href="#home">All printers</a></div></div></div></div>
+  <div class="wrap body"><nav class="menu" aria-label="Printer pages">${Object.entries(MENU).map(([k, l]) => `<a href="#printer-${esc(p.id)}-${k}"${k === tab ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav><section class="pan"><h2 id="pt" tabindex="-1">${MENU[tab]}</h2>${VIEW[tab](p)}</section></div>`;
+}
+
+/* Saving: posts to the backend, or changes the sample data in this tab */
+async function post(url, body) {
+  const token = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] || "";
+  const r = await fetch(url, {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json", "X-CSRFToken":token}, body:JSON.stringify(body)});
+  if (!r.ok) throw new Error(r.status);
+}
+async function move(body) {
+  if (STOCK_URL) { await post(STOCK_URL, body); return load(); }
+  const k = item(body.part); k.on_hand += body.change; k.updated_at = new Date().toISOString(); route();
+}
+let Q = [], busy = false; const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+async function addRepair(body) {
+  body = {client_id:newId(), ...body};
+  if (REPAIR_URL) {
+    try { await post(REPAIR_URL, body); } catch (x) { if (!(x instanceof TypeError)) throw x; Q.push(body); return store("printer-queue", JSON.stringify(Q)) === null ? "open" : true; }
+    await load(); return false;
+  }
+  const p = data.printers.find(p => String(p.id) === String(body.printer_id)), {printer_id, next_service, ...x} = body;
+  (p.repairs ??= []).push({...x, id:"new-" + body.client_id, suggestion_done:false, pages:x.date === iso(new Date()) ? p.pages_total : null}); if (next_service) p.next_service = next_service; if (body.outcome === "fixed") for (const r of asks(p)) r.done = true; return false;
+}
+/* Reports written without signal wait on the device and are sent once the server answers again */
+async function flush() {
+  if (busy || !Q.length || !REPAIR_URL) return; busy = true; let sent = 0;
+  for (const q of [...Q]) { const {error, ...b} = q; try { await post(REPAIR_URL, b); Q = Q.filter(x => x !== q); sent++; } catch (x) { if (x instanceof TypeError) break; q.error = true; } }
+  store("printer-queue", JSON.stringify(Q)); busy = false; if (sent) { say(`${plural(sent, "waiting report")} sent.`); load(); }
+}
+const savedText = (waiting, p) => waiting === "open" ? `No signal. Keep this page open: the report for ${p.name} will be sent when it returns.` : waiting ? `No signal. The report for ${p.name} is kept on this device and will be sent later.` : `Report saved for ${p.name}.`;
+let timer;
+function say(text, undo) {
+  $("msg").innerHTML = `<span>${esc(text)}</span>${undo ? '<button type="button">Undo</button>' : ""}`; $("msg").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("msg").hidden = true, 10000);
+  if (undo) $("msg").lastChild.onclick = async () => { $("msg").hidden = true; try { await undo(); say("Undone."); } catch { say("Could not undo. Check the connection and try again."); } };
+}
+function form(title, fields, button, save, wide) {
+  $("dlg").className = wide ? "wide" : "";
+  $("dlg").innerHTML = `<form><h2 id="dh">${esc(title)}</h2>${fields}<p class="offline" role="alert" hidden></p><div class="acts"><button class="btn main">${button}</button><button type="button" class="btn" id="cancel">Cancel</button></div></form>`;
+  const f = $("dlg").firstChild; $("cancel").onclick = () => $("dlg").close();
+  f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector(".main"), er = f.querySelector("[role=alert]"); b.disabled = true; er.hidden = true;
+    try { const done = await save(Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, v.trim()]))); $("dlg").close(); done(); } catch (x) { console.warn(x); er.textContent = x.show || "Not saved. Check the connection and try again."; er.hidden = false; b.disabled = false; er.scrollIntoView({block:"nearest"}); } };
+  $("dlg").showModal();
+}
+function stockForm(part, dir) {
+  const k = item(part), out = dir === "out", fit = data.printers.filter(p => k.fits.includes(p.model)).sort((a, b) => a.name.localeCompare(b.name));
+  form(`${out ? "Used" : "Received"}: ${k.part}`, `<p>${esc(k.name)}, ${n(k.on_hand)} in stock now.</p><label>Quantity<input id="f-qty" name="qty" type="number" inputmode="numeric" min="1" step="1" ${out ? `max="${k.on_hand}"` : ""} value="1" required></label>
+  ${out ? `<label>Put in printer<select id="f-printer" name="printer"><option value="">Not recorded</option>${fit.map(p => `<option value="${esc(p.id)}">${esc(p.name)}, ${esc(p.location)}</option>`).join("")}</select></label>` : ""}<label>${out ? "Note (optional)" : "Supplier or delivery note (optional)"}<input id="f-note" name="note" maxlength="200"></label>`, out ? "Take from stock" : "Add to stock", async v => {
+    const q = Number(v.qty), body = {part, change:out ? -q : q, printer_id:v.printer || null, note:v.note}; await move(body);
+    return () => say(`${part}: ${n(q)} ${out ? "used" : "received"}, ${n(item(part)?.on_hand)} in stock.`, () => move({...body, change:-body.change, note:"Undo"})); });
+}
+/* Technician page. The form is never redrawn by a refresh, and an unfinished report is kept in this browser. */
+const F = $("rf"), KEEP = "printer-report"; let dated = false, auto = "", picking = false, ploc = "", D = {cur:"", drafts:{}};
+const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+try { const o = JSON.parse(store(KEEP)); if (o?.drafts) D = o; else if (o?.printer_id) D = {cur:o.printer_id, drafts:{[o.printer_id]:o}}; } catch {}
+try { Q = JSON.parse(store("printer-queue")) || []; } catch {}
+const byId = id => data.printers.find(p => String(p.id) === String(id));
+const reports = () => data.printers.flatMap(p => (p.repairs || []).map(x => ({p, x}))).sort((a, b) => b.x.date.localeCompare(a.x.date) || String(b.x.id).startsWith("new") - String(a.x.id).startsWith("new") || (String(a.x.id).startsWith("new") ? String(b.x.id).localeCompare(String(a.x.id)) : 0));
+/* Photos: made smaller on the device, kept with the report they belong to */
+const MAX_PHOTOS = 6, CAM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/></svg>', PIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.500"/></svg>';
+let shots = [], warned = false;
+const photosOf = box => box.closest("#rf") ? shots : draft().photos ??= [];
+function drawShots(box) {
+  const L = photosOf(box), of = box.dataset.ph, app = !box.closest("#rf"), add = (l, icon, x) => `<label class="ad">${icon}${l}<input type="file" accept="image/*" ${x} data-shot></label>`;
+  box.innerHTML = L.map((h, i) => h.of === of ? `<div class="t"><button type="button" class="zoom" data-big="${OF[of]}" aria-label="Open photo"><img src="${esc(web(h.src))}" alt=""></button><button type="button" data-unshot="${i}" aria-label="Remove photo"><span class="offline" style="display:flex">${ICON.offline}</span></button></div>` : "").join("") + (L.length >= MAX_PHOTOS ? `<small class="dim" style="align-self:center">${MAX_PHOTOS} photos is the limit.</small>` : app ? add("Take photo", CAM, 'capture="environment"') + add("From gallery", PIC, "multiple") : add("Add photos", CAM, "multiple"));
+}
+const drawAllShots = root => { for (const b of root.querySelectorAll("[data-ph]")) drawShots(b); };
+function saveD() {
+  if (store(KEEP, JSON.stringify(D)) !== null) return;
+  store(KEEP, JSON.stringify(D, (k, v) => k === "photos" ? undefined : v));
+  if (!warned && Object.values(D.drafts).some(v => v.photos?.length)) { warned = true; say("This device can't keep the photos if you close the page. Save the report first."); }
+}
+document.addEventListener("change", async e => {
+  const inp = e.target.closest?.("[data-shot]"); if (!inp) return; const box = inp.closest("[data-ph]"), L = photosOf(box), files = [...inp.files], id = W.id, cur = D.cur, form = !!box.closest("#rf"); let bad = 0, over = 0;
+  for (const file of files) { if (L.length >= MAX_PHOTOS) { over++; continue; } try { const src = await shrink(file, 1000, .7); if (L.length < MAX_PHOTOS) L.push({src, of:box.dataset.ph}); else over++; } catch { bad++; } }
+  if (form && cur !== D.cur || !form && id !== W.id) return saveD();
+  if (box.isConnected) drawAllShots(box.closest("#rf, #app-view")); form ? keepDraft() : keepW();
+  if (bad) say(`${plural(bad, "file")} could not be opened as a picture. Try a JPG or PNG.`); else if (over) say(`A report can hold ${MAX_PHOTOS} photos, so ${plural(over, "photo")} ${over === 1 ? "was" : "were"} left out.`);
+});
+document.addEventListener("click", e => {
+  const u = e.target.closest("[data-unshot]"), z = e.target.closest("[data-big]"), big = $("big");
+  if (u) { const box = u.closest("[data-ph]"), form = !!box.closest("#rf"); photosOf(box).splice(Number(u.dataset.unshot), 1); drawAllShots(box.closest("#rf, #app-view")); form ? keepDraft() : keepW(); }
+  if (z) { big.innerHTML = `<img src="${esc(z.querySelector("img").getAttribute("src"))}" alt="${esc(z.dataset.big)}"><div><span>${esc(z.dataset.big)}</span><button type="button">Close</button></div>`; big.showModal(); }
+  if (e.target === big || e.target.closest("#big button")) big.close();
+});
+/* One unfinished report per printer, so text never slips onto another printer */
+function keepDraft() {
+  if (!D.cur) return saveD();
+  const v = Object.fromEntries([...new FormData(F)].filter(([k]) => k !== "printer_id" && (k !== "date" || dated)));
+  if (shots.length) v.photos = shots;
+  if (shots.length || v.findings || v.work || v.suggestion || v.parts || (v.title && v.title !== auto)) D.drafts[D.cur] = v; else delete D.drafts[D.cur];
+  saveD();
+}
+const fault = p => !p || state(p) === "ok" ? "" : p.online ? why(p) : "Not responding on the network";
+function suggestTitle(p) { const t = $("r-title"); if (t.value && t.value !== auto && t.value !== fault(p)) return; t.value = auto = fault(p); }
+function fill(v) { F.reset(); for (const [k, x] of Object.entries(v)) if (F.elements[k]) F.elements[k].value = x; dated = !!v.date; auto = ""; $("r-err").hidden = true; shots = [...(v.photos || [])]; drawAllShots(F); }
+function choose(id, carry) {
+  const p = byId(id), old = byId(D.cur); if (!p) return; id = String(p.id);
+  if (id !== D.cur) {
+    keepDraft(); const text = D.drafts[D.cur], other = D.drafts[id];
+    if (carry && text && !other) { delete D.drafts[D.cur]; D.cur = id; say(`Your text moved from ${old.name} to ${p.name}.`); }
+    else { if (carry && text) say(`Opened the unfinished report for ${p.name}. Your text for ${old.name} is kept.`); D.cur = id; fill(other || {}); }
+  }
+  picking = false; suggestTitle(p); drawForm(); keepDraft();
+}
+function drawForm() {
+  const p = byId(D.cur), today = iso(new Date()), open = !p || picking; if (!p) D.cur = "";
+  $("picker").hidden = !open; F.hidden = open; $("r-printer").value = D.cur; $("p-back").hidden = !p; $("ph").textContent = p ? "Change printer" : "Which printer did you work on?"; if (p) $("p-back").textContent = `Keep ${p.name}`;
+  if (open) drawPicker();
+  if (!p) return;
+  if (!$("r-by").value) $("r-by").value = store(KEEP + "-name") || data.user?.name || "";
+  $("r-date").max = today; if (!dated) $("r-date").value = today;
+  const l = (p.repairs || []).reduce((a, x) => !a || x.date > a.date ? x : a, null);
+  $("tp").innerHTML = `<div class="pic">${pic(p)}</div><div><small>You are reporting on</small><h2>${esc(p.name)}</h2><small>${esc(p.location)}, ${esc(p.model)}, ${esc(p.ip)}</small>${badge(p)}<small class="sn">${has(p.serial) ? `Serial number ${esc(p.serial)}` : "Serial number not reported"}</small><small>${has(p.serial) ? "Check it against the label on the printer. " : ""}${l ? `Last visit ${esc(full(l.date))}.` : "No earlier visits."}</small><button type="button" class="btn" id="p-change">Change printer</button></div>`;
+  $("r-save").textContent = `Save report for ${p.name}`;
+}
+function drawPicker() {
+  const q = $("p-q").value.trim().toLowerCase(), locs = [...new Set(data.printers.map(p => p.location))].sort(); if (!locs.includes(ploc)) ploc = "";
+  $("p-loc").innerHTML = ["", ...locs].map(l => `<button type="button" data-l="${esc(l)}" aria-pressed="${l === ploc}">${l ? esc(l) : "All"}</button>`).join("");
+  const L = data.printers.filter(p => (!ploc || p.location === ploc) && (!q || [p.name, p.serial, p.ip, p.model, p.asset_tag, p.hostname].join(" ").toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+  $("p-list").innerHTML = locs.map(l => { const g = L.filter(p => p.location === l); return g.length ? `<h3>${esc(l)}</h3><ul>${g.map(p => `<li><button type="button" class="pk" data-pick="${esc(p.id)}"><span class="pic">${pic(p)}</span><span><b>${esc(p.name)}</b><small>${esc(p.model)}</small><small>${has(p.serial) ? "S/N " + esc(p.serial) : esc(p.ip)}</small>${state(p) === "ok" ? "" : badge(p)}${D.drafts[p.id] ? "<em>Unfinished report</em>" : ""}</span></button></li>`).join("")}</ul>` : ""; }).join("") || '<p class="dim">No printer matches. Check the spelling, or choose All.</p>';
+}
+function drawTech() {
+  if (F.dataset.on !== "1") { F.dataset.on = "1"; if (D.cur) { fill(D.drafts[D.cur] || {}); suggestTitle(byId(D.cur)); } }
+  $("rbox").hidden = !canRepair; drawForm();
+  const bad = data.printers.filter(p => !p.online || p.problems.length || asks(p).length).sort((a, b) => a.online - b.online), all = reports(), open = all.filter(({x}) => x.suggestion && !x.suggestion_done);
+  $("visits").innerHTML = bad.map(p => `<li><div><b>${esc(p.name)}</b><small>${esc(p.location)}</small>${badge(p)}</div>${canRepair ? `<a class="btn" href="#report-${esc(p.id)}" aria-label="Write report for ${esc(p.name)}">Write report</a>` : ""}</li>`).join("") || '<li class="dim">No printer has a fault right now.</li>';
+  $("sugg").innerHTML = open.map(({p, x}) => `<li><div><b>${esc(x.suggestion)}</b><small><a href="#printer-${esc(p.id)}-repairs">${esc(p.name)}</a>, ${esc(x.by)}, ${esc(day(x.date))}</small></div>${canRepair ? `<button type="button" class="btn" data-done="${esc(x.id)}" aria-label="Mark as done: ${esc(x.suggestion)}">Mark done</button>` : ""}</li>`).join("") || '<li class="dim">No open suggestions.</li>';
+  $("recent").innerHTML = all.slice(0, 10).map(({p, x}) => rec(x, p)).join("") || '<li class="dim">No reports yet.</li>';
+}
+async function done(id, on) {
+  if (REPAIR_URL) { await post(REPAIR_URL, {report_id:id, suggestion_done:on}); return load(); }
+  reports().find(({x}) => String(x.id) === id).x.suggestion_done = on; route();
+}
+function closeForm() { delete D.drafts[D.cur]; D.cur = ""; picking = false; fill({}); $("p-q").value = ""; saveD(); if (location.hash !== "#tech") location.hash = "tech"; else route(true); }
+F.addEventListener("input", e => { if (e.target.id === "r-date") dated = true; keepDraft(); });
+$("r-clear").addEventListener("click", () => { keepDraft(); const id = D.cur, v = D.drafts[id]; closeForm(); if (v) say("Report discarded.", async () => { D.drafts[id] = v; location.hash = "report-" + id; }); });
+$("p-q").addEventListener("input", drawPicker);
+$("p-back").addEventListener("click", () => { picking = false; drawForm(); $("p-change").focus(); });
+$("rbox").addEventListener("click", e => {
+  const l = e.target.closest("[data-l]"), k = e.target.closest("[data-pick]");
+  if (l) { ploc = l.dataset.l; drawPicker(); [...$("p-loc").children].find(b => b.dataset.l === ploc).focus(); }
+  if (k) { const id = k.dataset.pick; choose(id, true); if (location.hash !== "#report-" + id) location.hash = "report-" + id; else { scrollTo(0, 0); $("tt").focus({preventScroll:true}); } }
+  if (e.target.id === "p-change") { picking = true; $("p-q").value = ""; ploc = ""; drawForm(); $("p-q").focus(); }
+});
+F.addEventListener("submit", async e => {
+  e.preventDefault(); const v = Object.fromEntries([...new FormData(F)].map(([k, x]) => [k, x.trim()])), er = $("r-err"), stop = t => { er.textContent = t; er.hidden = false; };
+  if (!dated) v.date = iso(new Date());
+  if (!v.title || !v.findings || !v.by) return stop("Fill in the problem, the findings and the technician's name.");
+  if (v.outcome === "fixed" && !v.work) return stop("The result is Fixed, so write what you did under Repair.");
+  if (v.outcome !== "fixed" && !v.suggestion) return stop("It isn't fully fixed, so write what should happen next under Suggestion.");
+  er.hidden = true; $("r-save").disabled = true;
+  try { const waiting = await addRepair({...v, photos:shots, next_service:v.next_service || null}); store(KEEP + "-name", v.by); closeForm(); say(savedText(waiting, byId(v.printer_id))); }
+  catch (x) { console.warn(x); stop("Not saved. Your text is still here. Check the connection and try again."); }
+  $("r-save").disabled = false;
+});
+
+/* ---------- Technician view for a tablet or phone (#app) ---------- */
+const PHRASES = {findings:["Paper jam","Worn pickup roller","Dirty rollers","Worn drum","Leaking toner","Loose network cable","Switched off","No fault found"], work:["Cleared the jam","Cleaned the rollers","Replaced the pickup roller","Replaced the drum","Replaced the toner","Refitted the network cable","Restarted the printer","Printed a test page"], suggestion:["Order the part","Book the service provider","Check again in a week","Show users how to load paper"]};
+const W = {id:null, step:0}, STEPS = ["Check the printer", "What did you find?", "What did you do?", "How is it now?", "Check and save"];
+let aq = "", aloc = "";
+const draft = () => D.drafts[W.id] ??= {type:"Repair", title:fault(byId(W.id))};
+const keepW = () => { const id = W.id, v = D.drafts[id], full = v && (v.findings || v.work || v.suggestion || v.parts || v.outcome || v.photos?.length); if (v && !full) delete D.drafts[id]; saveD(); if (v && !full) D.drafts[id] = v; };
+const take = p => lows(p).map(t => { const k = item(t.part); return t.part ? `<small class="take">${k ? k.on_hand > 0 ? `Take ${esc(t.part)} from ${esc(k.shelf || "stock")}` : `${esc(t.part)} is out of stock` : `Needs ${esc(t.part)}`}</small>` : ""; }).join("");
+const jcard = p => `<a class="jc" href="#app-printer-${esc(p.id)}"><span class="pic">${pic(p)}</span><span><b>${esc(p.name)}</b><small class="dim">${esc(p.model)}</small>${badge(p)}${take(p)}${D.drafts[p.id] ? "<small><strong>Unfinished report</strong></small>" : ""}</span></a>`;
+const byPlace = (L, card) => [...new Set(L.map(p => p.location))].sort().map(l => `<h2 class="lo">${esc(l)}</h2><div class="cards">${L.filter(p => p.location === l).map(card).join("")}</div>`).join("");
+const APP = {
+ jobs() {
+  const L = data.printers.filter(p => state(p) !== "ok").sort((a, b) => (state(a) === "offline" ? 0 : 1) - (state(b) === "offline" ? 0 : 1) || a.name.localeCompare(b.name)), open = reports().filter(({x}) => x.suggestion && !x.suggestion_done);
+  return `<div class="hd"><h1 id="ah" tabindex="-1">${L.length ? plural(L.length, "job") : "No jobs right now"}</h1><a class="btn" style="background:var(--card)" href="#tech">Office view</a></div>${byPlace(L, jcard)}
+  ${open.length ? `<h2 class="lo">Suggestions to carry out</h2><div class="box"><ul class="job">${open.map(({p, x}) => `<li><div><b>${esc(x.suggestion)}</b><small><a href="#app-printer-${esc(p.id)}">${esc(p.name)}</a>, ${esc(p.location)}</small></div>${canRepair ? `<button type="button" class="btn" data-done="${esc(x.id)}" aria-label="Mark as done: ${esc(x.suggestion)}">Mark done</button>` : ""}</li>`).join("")}</ul></div>` : ""}`; },
+ printers: () => `<h1 id="ah" tabindex="-1" style="margin-bottom:14px">Printers</h1><input class="find" id="a-q" type="search" placeholder="Name, serial number, IP or model" aria-label="Find a printer" value="${esc(aq)}"><div class="seg" id="a-loc" role="group" aria-label="Location"></div><div id="a-list"></div>`,
+ printer(p) {
+  const fix = [...(p.online ? [] : [["Not responding", "Check that it is switched on and the network cable is connected at both ends."]]), ...(p.online ? p.problems : []).map(x => [x.text, HELP[x.type] || HELP.other]), ...askList(p), ...lows(p).map(t => [`${cap(t.color)} toner is at ${t.percent}%`, t.part ? `It takes ${t.part}. ${shelf(t)}` : "Have a replacement ready."])], H = [...(p.repairs || [])].sort((a, b) => b.date.localeCompare(a.date));
+  return `<div class="box who"><div class="pic">${pic(p)}</div><div><small class="dim">${esc(p.location)}, ${esc(p.model)}</small><h1 id="ah" tabindex="-1">${esc(p.name)}</h1>${badge(p)}<p class="sn">${has(p.serial) ? "S/N " + esc(p.serial) : ""}</p><small class="dim">${esc(p.ip)}</small></div></div>
+  ${canRepair ? `<a class="big go" style="margin-bottom:14px" href="#app-report-${esc(p.id)}">${D.drafts[p.id] ? "Continue report" : "Start report"}</a>` : ""}
+  ${fix.length ? `<div class="box"><h3>What to do</h3><ul class="ln">${fix.map(([a, b]) => `<li><b>${esc(a)}</b><br>${esc(b)}</li>`).join("")}</ul></div>` : ""}
+  <div class="two"><div class="box"><h3>Toner</h3>${seen(p)}<div class="gs">${p.toner.map(gauge).join("")}</div></div><div class="box"><h3>Paper</h3>${trays(p)}</div></div>
+  <div class="box"><h3>Last visits</h3><ul class="rp">${H.slice(0, 3).map(x => rec(x)).join("") || '<li class="dim">No earlier visits.</li>'}</ul></div>`; },
+ reports: () => `<h1 id="ah" tabindex="-1" style="margin-bottom:14px">Reports</h1>${Q.length ? `<div class="box"><h3>Waiting to send</h3><ul class="job">${Q.map(q => `<li><div><b>${esc(byId(q.printer_id)?.name || "Printer")}: ${esc(q.title)}</b><small>${q.error ? "The server refused this report. Tell ICT support." : "Will be sent when there is signal."}</small></div></li>`).join("")}</ul></div>` : ""}<div class="box"><h3>Sent</h3><ul class="rp">${reports().slice(0, 15).map(({p, x}) => rec(x, p).replace(/#printer-(.+?)-repairs/, "#app-printer-$1")).join("") || '<li class="dim">No reports yet.</li>'}</ul></div>`,
+ report(p) {
+  const v = draft(), st = W.step, taps = f => `<div class="tap" role="group" aria-label="Common answers">${PHRASES[f].map(t => `<button type="button" data-tap="${f}" data-text="${t}" aria-pressed="${(v[f] || "").includes(t + ".")}">${t}</button>`).join("")}</div>`, area = (f, l) => `<label>${l}<textarea id="w-${f}" data-w="${f}" rows="4">${esc(v[f])}</textarea></label>${taps(f)}`, line = (f, l, x = "") => `<label>${l}<input id="w-${f}" data-w="${f}" value="${esc(v[f])}" ${x}></label>`;
+  const body = [() => `<div class="box who"><div class="pic">${pic(p)}</div><div><small class="dim">${esc(p.location)}, ${esc(p.model)}</small><h2 style="font-size:30px">${esc(p.name)}</h2>${badge(p)}<p class="sn">${has(p.serial) ? "S/N " + esc(p.serial) : "Serial number not reported"}</p></div></div><p>${has(p.serial) ? "Does this serial number match the label on the printer in front of you?" : "Is this the printer in front of you?"}</p>`,
+   () => `<div class="opt two2" role="group" aria-label="Type of visit">${["Repair","Maintenance"].map(t => `<button type="button" data-set="type" data-v="${t}" aria-pressed="${v.type === t}">${t}</button>`).join("")}</div>${line("title", "Problem or job", 'maxlength="120"')}${area("findings", "Findings")}<div><b style="display:block;margin-bottom:8px">Photos of the fault (optional)</b><div class="ph" data-ph="findings"></div></div>`,
+   () => `${area("work", "Repair")}<div><b style="display:block;margin-bottom:8px">Photos after the repair (optional)</b><div class="ph" data-ph="work"></div></div>${line("parts", "Parts replaced (optional)", 'maxlength="200"')}`,
+   () => `<div class="opt" role="group" aria-label="Result">${Object.entries({fixed:"Fixed", follow_up:"Working, needs follow-up", not_fixed:"Not fixed"}).map(([k, l]) => `<button type="button" data-set="outcome" data-v="${k}" aria-pressed="${v.outcome === k}"><span class="${RESULT[k][0]}" style="display:flex">${ICON[RESULT[k][0]]}</span>${l}</button>`).join("")}</div>${area("suggestion", "Suggestion: what should happen next?")}`,
+   () => `<div class="box rec" style="margin:0"><b style="font-size:20px;display:block">${esc(v.title)}</b><small class="dim">${esc(v.type)}, ${esc(full(iso(new Date())))}</small><dl>${[["Findings", v.findings, "findings"], ["Repair", v.work || "Nothing done yet", "work"], ["Suggestion", v.suggestion], ["Parts", v.parts], ["Result", {fixed:"Fixed", follow_up:"Working, needs follow-up", not_fixed:"Not fixed"}[v.outcome]]].filter(a => a[1]).map(([a, b, of]) => `<dt>${a}</dt><dd>${esc(b)}${of ? thumbs(v.photos, of) : ""}</dd>`).join("")}</dl></div>${line("by", "Technician", 'maxlength="80" autocomplete="name"')}`][st]();
+  return `<div class="hd" style="margin:0"><small class="dim">${st ? `${esc(p.name)}, ${esc(p.location)}` : "New report"}</small><a class="btn" style="background:var(--card)" href="#app-printer-${esc(p.id)}">Close</a></div><h1 id="ah" tabindex="-1">${STEPS[st]}</h1><div class="steps" role="img" aria-label="Step ${st + 1} of ${STEPS.length}">${STEPS.map((_, i) => `<i class="${i <= st ? "on" : ""}"></i>`).join("")}</div><div class="wf">${body}</div><p class="offline" id="w-err" role="alert" style="margin-top:14px;font-weight:600" hidden></p>
+  <div class="bar2"><div>${st ? '<button type="button" class="big" data-step="-1">Back</button>' : '<a class="big" href="#app-printers">No</a>'}<button type="button" class="big go" id="w-next" data-step="1">${st === 0 ? "Yes, this one" : st === 4 ? `Save report for ${esc(p.name)}` : "Next"}</button></div></div>`; }
+};
+function appList() {
+  const locs = [...new Set(data.printers.map(p => p.location))].sort(), q = aq.trim().toLowerCase(); if (!locs.includes(aloc)) aloc = "";
+  $("a-loc").innerHTML = ["", ...locs].map(l => `<button type="button" data-al="${esc(l)}" aria-pressed="${l === aloc}">${l ? esc(l) : "All"}</button>`).join("");
+  $("a-list").innerHTML = byPlace(data.printers.filter(p => (!aloc || p.location === aloc) && (!q || [p.name, p.serial, p.ip, p.model, p.asset_tag, p.hostname].join(" ").toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric:true})), jcard) || '<p class="none">No printer matches.</p>';
+}
+function drawApp(kind, id, moved) {
+  const p = id && byId(id); if ((kind === "printer" || kind === "report") && !p || kind === "report" && !canRepair) kind = "jobs";
+  document.body.classList.toggle("rep", kind === "report"); $("ap-nav").hidden = kind === "report";
+  for (const a of $("ap-nav").children) a.dataset.t === (kind === "printer" ? "printers" : kind) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  if (kind === "stock") return drawStock();
+  if (kind === "report") { if (W.id !== String(p.id)) { W.id = String(p.id); W.step = 0; } else if (moved !== true && $("w-next")) return; else if (moved === true) W.step = 0; }
+  if (kind === "printers" && moved !== true && $("a-list")) return appList();
+  $("app-view").innerHTML = (Q.length && kind !== "reports" && kind !== "report" ? `<div class="wait">${plural(Q.length, "report")} waiting to send</div>` : "") + APP[kind](p); if (kind === "printers") appList();
+}
+function stepProblem() {
+  const v = draft(), t = k => (v[k] || "").trim();
+  return W.step === 1 && !t("title") ? "Write the problem or job." : W.step === 1 && !t("findings") ? "Write what you found, or tap a common answer." : W.step === 3 && !v.outcome ? "Choose how the printer is now." : W.step === 3 && v.outcome === "fixed" && !t("work") ? "You chose Fixed. Go back and write what you did." : W.step === 3 && v.outcome !== "fixed" && !t("suggestion") ? "It isn't fully fixed, so write what should happen next." : W.step === 4 && !t("by") ? "Write your name." : "";
+}
+const redrawW = () => { $("app-view").innerHTML = APP.report(byId(W.id)); drawAllShots($("app-view")); };
+$("app-view").addEventListener("input", e => { if (e.target.id === "a-q") { aq = e.target.value; appList(); } const f = e.target.dataset.w; if (f) { $("w-err").hidden = true; draft()[f] = e.target.value; keepW(); for (const b of document.querySelectorAll(`[data-tap="${f}"]`)) b.setAttribute("aria-pressed", e.target.value.includes(b.dataset.text + ".")); } });
+$("app-view").addEventListener("click", async e => {
+  const al = e.target.closest("[data-al]"), tap = e.target.closest("[data-tap]"), set = e.target.closest("[data-set]"), go = e.target.closest("[data-step]"), v = go || tap || set ? draft() : null;
+  if (al) { aloc = al.dataset.al; appList(); [...$("a-loc").children].find(b => b.dataset.al === aloc).focus(); }
+  if (tap) { const f = tap.dataset.tap, t = tap.dataset.text + ".", old = v[f] || "", on = old.includes(t); v[f] = on ? old.replace(t, "").replace(/ {2,}/g, " ").trim() : (old.trim() ? old.trim() + " " : "") + t; $("w-" + f).value = v[f]; tap.setAttribute("aria-pressed", !on); keepW(); }
+  if (set) { v[set.dataset.set] = set.dataset.v; for (const b of set.parentNode.children) b.setAttribute("aria-pressed", b === set); keepW(); }
+  if (tap || set) $("w-err").hidden = true;
+  if (!go) return;
+  const d = Number(go.dataset.step), er = $("w-err"), bad = d > 0 && stepProblem(); if (bad) { er.textContent = bad; er.hidden = false; er.scrollIntoView({block:"center"}); return; }
+  if (d > 0 && W.step === 4) {
+    const p = byId(W.id), r = Object.fromEntries(["title","findings","work","suggestion","parts","by"].map(k => [k, (v[k] || "").trim()])); go.disabled = true; er.hidden = true;
+    try { const waiting = await addRepair({...r, type:v.type || "Repair", photos:v.photos || [], outcome:v.outcome, printer_id:p.id, date:iso(new Date()), next_service:v.next_service || null}); store(KEEP + "-name", r.by); delete D.drafts[W.id]; if (D.cur === W.id) D.cur = ""; saveD(); W.id = null; location.hash = "app"; say(savedText(waiting, p)); }
+    catch (x) { console.warn(x); er.textContent = "Not saved. Your text is still here. Try again."; er.hidden = false; go.disabled = false; }
+    return;
+  }
+  W.step += d; if (W.step === 4 && !v.by) v.by = store(KEEP + "-name") || data.user?.name || ""; redrawW(); scrollTo(0, 0); $("ah").focus({preventScroll:true});
+});
+addEventListener("online", () => load());
+
+/* ---------- Report a problem, Monthly report, Manage, Sign in ---------- */
+const PROBLEMS = ["Paper jam","Faded or dirty print","Will not print","Out of toner or paper","Strange noise","Copy or scan not working","Something else"];
+const P1 = {id:null, problem:"", q:"", sent:null}; let month = "";
+const cards = (L, attr) => [...new Set(L.map(p => p.location))].sort().map(l => `<h2 class="lo" style="font-size:18px;margin:18px 0 8px">${esc(l)}</h2><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))">${L.filter(p => p.location === l).map(p => `<a class="pk" style="color:inherit;text-decoration:none" href="#${attr}-${esc(p.id)}"><span class="pic">${pic(p)}</span><span><b>${esc(p.name)}</b><small class="dim">${esc(p.model)}</small></span></a>`).join("")}</div>`).join("");
+const probList = () => { const q = P1.q.trim().toLowerCase(); $("pr-list").innerHTML = cards(data.printers.filter(p => !q || [p.name, p.location, p.model].join(" ").toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric:true})), "problem") || '<p class="none">No printer matches.</p>'; };
+const monthName = m => local(m + "-01").toLocaleDateString("en-GB", {month:"long", year:"numeric"}), money = v => "KSh " + n(Math.round(v));
+const item2 = part => (data.stock || []).find(k => k.part === part);
+function monthRow(p, m) {
+  const x = p.months.find(x => x.month === m) || {pages:0, color:0, down_hours:0, toner_used:{}}, used = Object.entries(x.toner_used || {});
+  return {p, pages:x.pages || 0, color:x.color || 0, down:x.down_hours || 0, toner:sum(used.map(u => u[1])), cost:sum(used.map(([k, q]) => q * (item2(k)?.price || 0))), blank:used.some(([k]) => !item2(k)?.price), fix:p.repairs.filter(r => r.type === "Repair" && r.date.startsWith(m)).length};
+}
+const total = (L, k) => sum(L.map(r => r[k]));
+const gaps = p => [["location", "location"], ["serial", "serial number"], ["asset_tag", "asset tag"], ["purchased", "purchase date"], ["warranty_until", "warranty"], ["image", "photo"]].filter(([k]) => !has(p[k])).map(g => g[1]);
+const TABS = {printers:"Printers", stock:"Stock items", settings:"Settings"};
+const PAGE = {
+ problem(id, moved) {
+  const p = id && byId(id), box = $("problem-view"); if (!moved && (p ? $("pr-send") && P1.id === String(p.id) : $("pr-q"))) return; if (!moved && P1.sent) return;
+  if (moved || (p && P1.id !== String(p.id))) { P1.problem = ""; P1.sent = null; } P1.id = p ? String(p.id) : null;
+  const back = data.signedOut ? "" : '<a class="btn" style="background:var(--card)" href="#home">Close</a>';
+  if (!p) { box.innerHTML = `<div class="hd"><h1 tabindex="-1">Which printer has a problem?</h1>${back}</div><input id="pr-q" class="find" style="height:52px;width:100%;font-size:17px;border:1px solid var(--dim);border-radius:8px;background:var(--card);padding:0 14px" type="search" placeholder="Printer name or place" aria-label="Find the printer" value="${esc(P1.q)}"><div id="pr-list"></div>`; return probList(); }
+  const known = p.online === false ? "ICT already knows this printer is offline." : p.problems[0] ? `ICT already knows about this: ${p.problems[0].text.toLowerCase()}.` : asks(p)[0] ? `Someone already reported ${asks(p)[0].problem.toLowerCase()}.` : "";
+  box.innerHTML = `<div class="hd"><h1 tabindex="-1">Report a problem</h1>${back}</div><div class="box who"><div class="pic">${pic(p)}</div><div><small class="dim">${esc(p.location)}, ${esc(p.model)}</small><h2 style="font-size:28px">${esc(p.name)}</h2><a href="#problem">Not this printer?</a></div></div>
+  ${known ? `<div class="wait" style="margin:16px 0 0">${esc(known)} Send a report only if it's something else.</div>` : ""}
+  <form class="pf" id="pr-form"><div><h2 id="pr-l" style="font-size:18px;margin-bottom:8px">What is wrong?</h2><div class="opt" role="group" aria-labelledby="pr-l">${PROBLEMS.map(t => `<button type="button" data-prob="${t}" aria-pressed="${P1.problem === t}">${t}</button>`).join("")}</div></div>
+  <label>Tell us more (optional)<textarea id="pr-details" name="details" rows="3" maxlength="500"></textarea></label><label>Your name<input id="pr-by" name="by" maxlength="80" autocomplete="name" required></label><label>Phone or extension (optional)<input id="pr-contact" name="contact" maxlength="60"></label>
+  <p class="offline" id="pr-err" role="alert" style="font-weight:600" hidden></p><button class="big go" id="pr-send">Send to ICT</button></form>`;
+ },
+ monthly() {
+  const M = [...new Set(data.printers.flatMap(p => p.months.map(x => x.month)))].sort(), box = $("monthly-view"), now = iso(new Date()).slice(0, 7);
+  if (!M.length) { box.innerHTML = '<h1 tabindex="-1">Monthly report</h1><p class="none">No monthly figures yet.</p>'; return; }
+  if (!M.includes(month)) month = M.at(-1);
+  const L = data.printers.map(p => monthRow(p, month)).sort((a, b) => b.pages - a.pages), prev = M[M.indexOf(month) - 1], before = prev && month !== now ? total(data.printers.map(p => monthRow(p, prev)), "pages") : 0, pg = total(L, "pages"), ch = before ? Math.round((pg - before) / before * 100) : null;
+  const bars = M.map(m => ({m, v:total(data.printers.map(p => monthRow(p, m)), "pages")})), top = Math.max(1, ...bars.map(b => b.v)), since = M[0], many = data.printers.map(p => ({p, k:p.repairs.filter(r => r.type === "Repair" && r.date.slice(0, 7) >= since).length})).filter(x => x.k > 1).sort((a, b) => b.k - a.k), idle = L.filter(r => r.pages < 200).reverse(), down = L.filter(r => r.down >= 8).sort((a, b) => b.down - a.down);
+  const link = p => `<a href="#printer-${esc(p.id)}">${esc(p.name)}</a>`, watch = [idle.length && [`Hardly used, under 200 pages`, idle.map(r => `${link(r.p)} (${n(r.pages)})`), "Could this printer move, or be shared?"], many.length && [`Repaired more than once since ${monthName(since)}`, many.map(x => `${link(x.p)} (${x.k})`), "Compare the repair cost with a replacement."], down.length && ["Offline for 8 hours or more this month", down.map(r => `${link(r.p)} (${plural(r.down, "hour")})`), "Check the power, the network point and the repair history."]].filter(Boolean);
+  box.innerHTML = `<div class="hd"><h1 tabindex="-1">${monthName(month)}${month === now ? ", so far" : ""}</h1><div class="hd noprint"><select id="mo" aria-label="Month">${[...M].reverse().map(m => `<option value="${esc(m)}"${m === month ? " selected" : ""}>${monthName(m)}</option>`).join("")}</select><button type="button" class="btn" style="background:var(--card)" id="mo-copy">Copy table</button>${API_URL ? '<button type="button" class="btn main" id="mo-print">Print or save as PDF</button>' : ""}</div></div>
+  <div class="kp num"><div><b>${n(pg)}</b><small class="dim">pages${ch === null ? "" : `, ${ch === 0 ? "same as" : `${Math.abs(ch)}% ${ch > 0 ? "more" : "fewer"} than`} ${monthName(prev).split(" ")[0]}`}</small></div><div><b>${n(total(L, "toner"))}</b><small class="dim">${total(L, "toner") === 1 ? "toner cartridge" : "toner cartridges"} used</small></div><div><b>${money(total(L, "cost"))}</b><small class="dim">toner cost${L.some(r => r.blank) ? ", some prices missing" : ""}</small></div><div><b>${n(total(L, "fix"))}</b><small class="dim">${total(L, "fix") === 1 ? "repair" : "repairs"}</small></div><div><b>${n(total(L, "down"))}</b><small class="dim">hours offline, all printers</small></div></div>
+  <div class="two" style="margin-bottom:16px"><div class="box mg"><h2>Pages per month</h2><div class="cols" data-max="" role="img" aria-label="${bars.map(b => `${monthName(b.m)} ${n(b.v)}`).join(", ")}">${bars.map(b => `<div class="${b.m === month ? "on" : ""}" data-tip="${monthName(b.m)}: ${n(b.v)} pages"><i style="height:${b.v / top * 100}%"></i></div>`).join("")}</div><div class="mh num">${bars.map(b => `<span><b>${b.v >= 1000 ? (b.v / 1000).toFixed(1) + "k" : b.v}</b>${local(b.m + "-01").toLocaleDateString("en-GB", {month:"short"})}</span>`).join("")}</div></div>
+  <div class="box"><h2>Worth checking</h2><ul class="ln">${watch.map(([a, b, c]) => `<li><b>${a}</b><br>${b.slice(0, 6).join(", ")}${b.length > 6 ? ` and ${b.length - 6} more` : ""}<br><span class="dim">${c}</span></li>`).join("") || "<li>Nothing stands out this month.</li>"}</ul></div></div>
+  <div class="box"><h2>Every printer</h2><div class="scroll" tabindex="0" role="region" aria-label="Figures for every printer"><table class="tb num"><thead><tr>${["Printer","Pages","Colour pages","Toner used","Toner cost","Repairs","Hours offline"].map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${L.map(r => `<tr><td>${link(r.p)}<small class="dim">${esc(r.p.location)}</small></td><td>${n(r.pages)}</td><td>${n(r.color)}</td><td>${n(r.toner)}</td><td>${r.blank ? "No price" : money(r.cost)}</td><td>${n(r.fix)}</td><td>${n(r.down)}</td></tr>`).join("")}</tbody></table></div></div>`;
+ },
+ manage(tab) {
+  tab = TABS[tab] ? tab : "printers"; const st = data.settings || {}, B = {
+   printers: () => `${(data.found || []).length ? `<div class="box" style="margin-bottom:16px"><h2>Found on the network</h2><p class="dim">These printers answered the last scan but aren't on the dashboard yet.</p><ul class="ml">${data.found.map(x => `<li><span class="pic">${pic({kind:"laser", model:x.model, online:true, problems:[], toner:[]})}</span><div><b>${esc(x.model || "Unknown model")}</b><small class="dim">${esc(x.ip)}${x.serial ? ", S/N " + esc(x.serial) : ""}, found ${ago(x.found_at)} ago</small></div>${!API_URL || PRINTER_URL ? `<div class="pg2"><button type="button" class="btn main" data-found="${esc(x.ip)}">Add</button><button type="button" class="btn" data-ignore="${esc(x.ip)}" aria-label="Ignore ${esc(x.ip)}">Ignore</button></div>` : ""}</li>`).join("")}</ul></div>` : ""}
+    <div class="box"><div class="hd"><h2>${plural(data.printers.length, "printer")}</h2>${!API_URL || PRINTER_URL ? '<button type="button" class="btn" data-pedit="">Add by IP address</button>' : ""}</div><ul class="ml">${[...data.all].sort((a, b) => !!a.retired - !!b.retired || a.name.localeCompare(b.name, undefined, {numeric:true})).map(p => { const g = gaps(p); return `<li><span class="pic">${pic(p)}</span><div><b>${esc(p.name)}${p.retired ? " (retired)" : ""}</b><small class="dim">${esc(p.model)}, ${esc(p.location || "no location")}, ${esc(p.ip)}</small>${g.length && !p.retired ? `<small class="attention">Missing: ${g.join(", ")}</small>` : ""}</div>${!API_URL || PRINTER_URL ? `<button type="button" class="btn" data-pedit="${esc(p.id)}" aria-label="Edit ${esc(p.name)}">Edit</button>` : ""}</li>`; }).join("")}</ul></div>`,
+   stock: () => `<div class="box"><div class="hd"><h2>${plural((data.stock || []).length, "stock item")}</h2>${!API_URL || ITEM_URL ? '<button type="button" class="btn" data-kedit="">Add item</button>' : ""}</div><p class="dim">To record a delivery or an item used, go to <a href="#stock">Supplies in stock</a>.</p><ul class="ml">${[...(data.stock || [])].sort((a, b) => a.part.localeCompare(b.part)).map(k => `<li>${box(k)}<div><b>${esc(k.part)}</b><small class="dim">${esc(k.name)}. ${esc(k.shelf || "No shelf")}. Reorder at ${n(k.reorder_at)}. ${has(k.price) ? money(k.price) + " each" : "No price"}</small></div>${!API_URL || ITEM_URL ? `<button type="button" class="btn" data-kedit="${esc(k.part)}" aria-label="Edit ${esc(k.part)}">Edit</button>` : ""}</li>`).join("")}</ul></div>`,
+   settings: () => `<div class="box"><div class="hd"><h2>Settings</h2>${!API_URL || SETTINGS_URL ? '<button type="button" class="btn" id="s-edit">Change</button>' : ""}</div>${kv([["Low toner limit", `${n(LOW_PERCENT)}%`], ["Alert emails go to", or(st.alert_emails)], ["Networks to scan", or(st.scan_ranges)]])}</div><div class="box" style="margin-top:16px"><h2>People and passwords</h2><p>Add people, choose their role and reset passwords in Django admin${API_URL ? ': <a href="/admin/auth/user/">open users</a>' : ""}.</p></div>`};
+  $("manage-view").innerHTML = `<div class="hd"><h1 tabindex="-1">Manage</h1></div><nav class="tabs" aria-label="Manage">${Object.entries(TABS).map(([k, l]) => `<a href="#manage-${k}"${k === tab ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav>${B[tab]()}`;
+ },
+ login(_, moved) {
+  const u = data.user, box = $("login-view"); if (!moved && ($("l-user") || (box.innerHTML && !data.signedOut && !box.dataset.out))) return; box.dataset.out = data.signedOut ? 1 : "";
+  box.innerHTML = data.signedOut ? `<h1 tabindex="-1">Sign in</h1><form class="pf box" id="l-form"><label>User name<input id="l-user" name="username" autocomplete="username" autocapitalize="none" required></label><label>Password<input id="l-pass" name="password" type="password" autocomplete="current-password" required></label><p class="offline" id="l-err" role="alert" style="font-weight:600" hidden></p><button class="big go">Sign in</button></form><p style="margin-top:20px">Printer not working? <a href="#problem">Report a problem</a> without signing in.</p>`
+   : `<h1 tabindex="-1">${esc(u?.name || "Account")}</h1><p class="dim" style="margin:4px 0 18px">Signed in as ${esc(ROLE[u?.role] || "viewer")}</p>${API_URL ? LOGOUT_URL ? '<button type="button" class="btn" style="background:var(--card)" id="l-out">Sign out</button>' : "" : `<div class="box"><h2>See the dashboard as</h2><p class="dim">Sample only. With the backend connected, this becomes a user name and password.</p><div class="opt" style="margin-top:12px" role="group" aria-label="Role">${Object.entries(ROLE).map(([k, l]) => `<button type="button" data-role="${k}" aria-pressed="${k === u.role}">${l}<small class="dim" style="font-weight:400">${{admin:"Everything", technician:"Jobs, reports, stock", manager:"Status and monthly report"}[k]}</small></button>`).join("")}</div></div><p style="margin-top:18px">Other staff don't sign in. They only see <a href="#problem">Report a problem</a>.</p>`}`;
+ }
+};
+/* Shrinks a chosen photo so it is quick to load */
+const shrink = (file, max = 700, q = .85) => new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", q)); }; im.onerror = no; im.src = u; });
+const inp = (name, l, v = "", x = "") => `<label>${l}<input id="f-${name}" name="${name}" value="${esc(v)}" ${x}></label>`, pickOne = (name, l, O, v) => `<label>${l}<select id="f-${name}" name="${name}">${Object.entries(O).map(([k, t]) => `<option value="${k}"${k === (v || "") ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+function printerForm(id, found) {
+  const p = id ? data.all.find(p => String(p.id) === id) : {ip:found?.ip, model:found?.model, serial:found?.serial, hostname:found?.hostname, kind:"laser"}; let image = p.image || "";
+  const places = [...new Set(data.all.map(p => p.location).filter(Boolean))].sort(), open = !id && !found, blank = {online:true, problems:[], toner:[]}, KINDS = {laser:"Printer only", mfp:"Copies and scans", ink:"Ink tank"};
+  form(id ? `Edit ${p.name}` : "Add printer", `<div class="ap"><div class="side"><div class="shot" id="ph-pre"></div><div><b id="pv-name"></b><small class="dim" id="pv-loc"></small></div>
+    <label class="up"><span id="up-l"></span><input id="f-photo" type="file" accept="image/*"></label><button type="button" class="lnk" id="ph-no">Remove photo</button>
+    <div id="k-box" style="width:100%"><small class="dim" style="margin-bottom:6px">No photo? Choose the closest picture</small><div class="kinds" role="group" aria-label="Picture">${Object.entries(KINDS).map(([k, l]) => `<button type="button" data-kind="${k}">${pic({...blank, kind:k, model:l})}${l}</button>`).join("")}</div></div><input type="hidden" id="f-kind" name="kind" value="${esc(p.kind || "laser")}"></div>
+  <div class="main"><div class="facts" id="facts"${open ? " hidden" : ""}>${[["Model", p.model], ["IP address", p.ip], ["Serial number", p.serial]].map(([a, b]) => `<div><small class="dim">${a}</small><b>${or(b)}</b></div>`).join("")}<button type="button" class="lnk" id="fx">Change</button></div>
+    <div class="g2" id="fx-in"${open ? "" : " hidden"}>${inp("ip", "IP address", p.ip, 'required inputmode="decimal" placeholder="192.168.30.15" pattern="(\\d{1,3}\\.){3}\\d{1,3}" title="Four numbers with dots, such as 192.168.30.15"')}${inp("model", "Model", p.model, 'maxlength="100" placeholder="Kyocera M2040dn"')}<div class="w">${inp("serial", "Serial number", p.serial, 'maxlength="100"')}</div></div>
+    ${inp("name", "What do people call it?", p.name, 'maxlength="100" required placeholder="Accounts 1"')}
+    <div style="display:grid;gap:10px">${inp("location", "Where is it?", p.location, 'maxlength="255" required placeholder="Choose below, or type a new place"')}<div class="tap" id="pl" role="group" aria-label="Known places">${places.map(l => `<button type="button" data-place="${esc(l)}">${esc(l)}</button>`).join("")}</div></div>
+    <details${id && ["asset_tag","purchased","warranty_until"].some(k => !has(p[k])) ? " open" : ""}><summary>Inventory details <small class="dim">optional</small></summary><div class="g2" style="padding:4px 2px 8px">${inp("purchased", "Bought on", p.purchased, 'type="date"')}${inp("warranty_until", "Warranty until", p.warranty_until, 'type="date"')}${inp("asset_tag", "Asset tag", p.asset_tag, 'maxlength="60"')}${inp("about", "Short description", p.about, 'maxlength="250"')}</div></details>
+    ${id ? `<label class="ck"><input type="checkbox" id="f-retired" name="retired"${p.retired ? " checked" : ""}><span>Retired. Hide it but keep its history</span></label>` : ""}</div></div>`, id ? "Save changes" : "Add printer", async v => {
+    if (data.all.some(o => o !== p && !o.retired && o.ip === v.ip)) { showFacts(); throw {show:`${data.all.find(o => o.ip === v.ip && o !== p).name} already uses ${v.ip}.`}; }
+    const body = {...v, retired:!!v.retired, image, id:id ? p.id : null}; for (const k of ["purchased","warranty_until"]) body[k] ||= null;
+    if (PRINTER_URL) { await post(PRINTER_URL, body); await load(); } else {
+      if (id) Object.assign(p, body); else data.all.push({...body, id:Math.max(0, ...data.all.map(p => +p.id || 0)) + 1, online:!!found, last_seen:found ? new Date().toISOString() : null, hostname:found?.hostname, toner:[{color:"black", percent:null, days_left:null, part:null}]});
+      if (found) data.found = data.found.filter(x => x !== found); sync(); route(); }
+    return () => say(id ? `${v.name} updated.` : `${v.name} added.`); }, true);
+  const showFacts = () => { $("facts").hidden = true; $("fx-in").hidden = false; };
+  const show = () => {
+    const kind = $("f-kind").value, loc = $("f-location").value.trim(); $("ph-pre").innerHTML = pic({...blank, image, kind, model:"Chosen photo"});
+    $("up-l").textContent = image ? "Change photo" : "Add a photo"; $("ph-no").hidden = !image; $("k-box").hidden = !!image;
+    $("pv-name").textContent = $("f-name").value.trim() || "New printer"; $("pv-loc").textContent = [$("f-model").value.trim(), loc].filter(Boolean).join(", ");
+    for (const b of $("dlg").querySelectorAll("[data-kind]")) b.setAttribute("aria-pressed", b.dataset.kind === kind); for (const b of $("pl").children) b.setAttribute("aria-pressed", b.dataset.place === loc);
+  }; show(); $("f-" + (open ? "ip" : "name")).focus();
+  const f = $("dlg").firstChild; f.oninput = show;
+  f.onclick = e => { const k = e.target.closest("[data-kind]"), l = e.target.closest("[data-place]"); if (k) $("f-kind").value = k.dataset.kind; if (l) $("f-location").value = l.dataset.place; if (e.target.id === "ph-no") image = ""; if (e.target.id === "fx") { showFacts(); $("f-ip").focus(); } if (k || l || e.target.id === "ph-no") show(); };
+  $("f-photo").onchange = async e => { const er = $("dlg").querySelector("[role=alert]"); if (e.target.files[0]) try { image = await shrink(e.target.files[0]); er.hidden = true; show(); } catch { er.textContent = "That file isn't a picture this browser can open. Try a JPG or PNG."; er.hidden = false; } };
+}
+function itemForm(part) {
+  const k = part ? item2(part) : {type:"Toner", color:"black", fits:[], reorder_at:1}, models = [...new Set([...data.all.map(p => p.model), ...k.fits])].filter(Boolean).sort();
+  form(part ? `Edit ${part}` : "Add stock item", `<div class="ap"><div class="side"><div class="shot" id="k-pre"></div><div><b id="kv-part"></b><small class="dim" id="kv-name"></small></div></div>
+  <div class="main"><div class="g2">${part ? "" : inp("part", "Part number", "", 'maxlength="60" required placeholder="TK-1170"')}<div${part ? ' class="w"' : ""}>${inp("name", "Name", k.name, 'maxlength="100" required placeholder="Black toner"')}</div>${pickOne("type", "Type", Object.fromEntries(["Toner","Ink","Drum","Maintenance kit","Paper"].map(t => [t, t])), k.type)}${pickOne("color", "Colour", {"":"None", black:"Black", cyan:"Cyan", magenta:"Magenta", yellow:"Yellow"}, k.color)}</div>
+    <fieldset><legend>Fits these printers</legend><div class="fits">${models.map((m, i) => `<label class="ck"><input type="checkbox" id="f-m${i}" name="fit:${esc(m)}"${k.fits.includes(m) ? " checked" : ""}><span>${esc(m)}</span></label>`).join("")}</div></fieldset>
+    <div class="g2">${part ? "" : inp("on_hand", "In stock now", 0, 'type="number" min="0" step="1" required')}${inp("reorder_at", "Reorder when this many are left", k.reorder_at, 'type="number" min="0" step="1" required')}${inp("shelf", "Shelf", k.shelf, 'maxlength="60" placeholder="Shelf A1"')}${inp("price", "Price each, KSh (optional)", k.price ?? "", 'type="number" min="0" step="any"')}</div></div></div>`, part ? "Save changes" : "Add item", async v => {
+    if (!part && item2(v.part)) throw {show:`${v.part} is already in the list.`};
+    const body = {part:part || v.part, is_new:!part, name:v.name, type:v.type, color:v.color || null, fits:Object.keys(v).filter(x => x.startsWith("fit:")).map(x => x.slice(4)), reorder_at:Number(v.reorder_at), shelf:v.shelf, price:v.price === "" ? null : Number(v.price), ...(part ? {} : {on_hand:Number(v.on_hand)})};
+    if (ITEM_URL) { await post(ITEM_URL, body); await load(); } else { const {is_new, ...x} = body; part ? Object.assign(k, x) : (data.stock ??= []).push({...x, updated_at:new Date().toISOString()}); route(); }
+    return () => say(`${body.part} saved.`); }, true);
+  const show = () => { $("k-pre").innerHTML = box({type:$("f-type").value, color:$("f-color").value}); $("kv-part").textContent = part || $("f-part").value.trim() || "New item"; $("kv-name").textContent = $("f-name").value.trim(); }; show(); $("dlg").firstChild.oninput = show;
+}
+function settingsForm() {
+  const st = data.settings || {};
+  form("Settings", `${inp("low_percent", "Low toner limit, percent", LOW_PERCENT, 'type="number" min="1" max="50" step="1" required')}${inp("alert_emails", "Send alert emails to (separate with commas)", st.alert_emails)}${inp("scan_ranges", "Networks to scan (separate with commas)", st.scan_ranges, 'placeholder="192.168.30.0/23"')}`, "Save settings", async v => {
+    const list = x => x.split(",").map(t => t.trim()).filter(Boolean), badMail = list(v.alert_emails).find(m => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)), badNet = list(v.scan_ranges).find(r => { const m = r.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)\/(\d+)$/); return !m || m.slice(1, 5).some(x => +x > 255) || +m[5] > 32 || +m[5] < 16; });
+    if (badMail) throw {show:`"${badMail}" isn't an email address.`}; if (badNet) throw {show:`"${badNet}" isn't a network. Write it like 192.168.30.0/23.`};
+    const body = {low_percent:Number(v.low_percent), alert_emails:list(v.alert_emails).join(", "), scan_ranges:list(v.scan_ranges).join(", ")};
+    if (SETTINGS_URL) { await post(SETTINGS_URL, body); await load(); } else { data.settings = body; sync(); route(); } return () => say("Settings saved."); });
+}
+$("problem-view").addEventListener("input", e => { if (e.target.id === "pr-q") { P1.q = e.target.value; probList(); } });
+$("problem-view").addEventListener("click", e => { const b = e.target.closest("[data-prob]"); if (b) { P1.problem = b.dataset.prob; for (const x of b.parentNode.children) x.setAttribute("aria-pressed", x === b); $("pr-err").hidden = true; } });
+$("problem-view").addEventListener("submit", async e => {
+  e.preventDefault(); const v = Object.fromEntries([...new FormData(e.target)].map(([k, x]) => [k, x.trim()])), er = $("pr-err"), p = byId(P1.id), stop = t => { er.textContent = t; er.hidden = false; };
+  if (!P1.problem) return stop("Choose what is wrong."); if (P1.problem === "Something else" && !v.details) return stop("Tell us what is wrong."); if (!v.by) return stop("Write your name so ICT can find you.");
+  $("pr-send").disabled = true; const body = {printer_id:p.id, problem:P1.problem, ...v, client_id:newId()};
+  try { if (PROBLEM_URL) await post(PROBLEM_URL, body); else if (API_URL) throw new Error("PROBLEM_URL is not set"); else p.requests.push({...body, id:body.client_id, at:new Date().toISOString()}); }
+  catch (x) { console.warn(x); $("pr-send").disabled = false; return stop("Not sent. Check the connection and try again, or call ICT."); }
+  P1.sent = true; const tip = {"Paper jam":HELP.jam, "Out of toner or paper":"If it is paper, you can load more yourself. Leave toner to ICT."}[P1.problem];
+  $("problem-view").innerHTML = `<div class="box" style="padding:28px"><span class="st ok" style="font-size:18px">${ICON.ok}Sent</span><h1 tabindex="-1" style="margin:8px 0">ICT has your report about ${esc(p.name)}</h1><p>${esc(P1.problem)}. Please use another printer until it is fixed.</p>${tip ? `<p style="margin-top:12px"><b>While you wait:</b> ${esc(tip)}</p>` : ""}<div class="acts"><a class="btn" href="#problem" id="pr-more">Report another printer</a></div></div>`; scrollTo(0, 0); $("problem-view").querySelector("h1").focus({preventScroll:true});
+});
+$("monthly-view").addEventListener("change", e => { if (e.target.id === "mo") { month = e.target.value; PAGE.monthly(); $("mo").focus(); } });
+$("monthly-view").addEventListener("click", async e => {
+  if (e.target.id === "mo-print") print();
+  if (e.target.id === "mo-copy") { const T = [...document.querySelectorAll(".tb tr")].map(r => [...r.cells].map(c => c.querySelector("a")?.textContent || c.textContent).join("\t")).join("\n"); try { await navigator.clipboard.writeText(T); say("Table copied. Paste it into Excel."); } catch { say("This browser blocked copying. Select the table and copy it by hand."); } }
+});
+$("manage-view").addEventListener("click", async e => {
+  const p = e.target.closest("[data-pedit]"), k = e.target.closest("[data-kedit]"), a = e.target.closest("[data-found]"), i = e.target.closest("[data-ignore]");
+  if (p) printerForm(p.dataset.pedit); if (k) itemForm(k.dataset.kedit); if (a) printerForm("", data.found.find(x => x.ip === a.dataset.found)); if (e.target.id === "s-edit") settingsForm();
+  if (i) { const x = data.found.find(x => x.ip === i.dataset.ignore); i.disabled = true; try { if (PRINTER_URL) { await post(PRINTER_URL, {ignore_ip:x.ip}); await load(); say(`${x.ip} ignored.`); } else { data.found = data.found.filter(y => y !== x); route(); say(`${x.ip} ignored.`, async () => { data.found.push(x); route(); }); } } catch { i.disabled = false; say("Not saved. Check the connection and try again."); } }
+});
+$("login-view").addEventListener("click", async e => {
+  const r = e.target.closest("[data-role]"); if (r) { data.user.role = r.dataset.role; sync(); $("login-view").innerHTML = ""; location.hash = r.dataset.role === "technician" ? "app" : "home"; }
+  if (e.target.id === "l-out") try { await post(LOGOUT_URL, {}); $("login-view").innerHTML = ""; await load(); } catch { say("Could not sign out. Try again."); }
+});
+$("login-view").addEventListener("submit", async e => {
+  e.preventDefault(); const b = e.target.querySelector("button"), er = $("l-err"); b.disabled = true; er.hidden = true;
+  try { await post(LOGIN_URL, Object.fromEntries(new FormData(e.target))); $("login-view").innerHTML = ""; await load(); location.hash = data.user?.role === "technician" ? "app" : "home"; }
+  catch (x) { er.textContent = x instanceof TypeError ? "Can't reach the server. Try again." : "That user name or password isn't right."; er.hidden = false; b.disabled = false; $("l-pass").value = ""; }
+});
+
+let last = null;
+function route(moved) {
+  if (!data) return;
+  const X = decodeURIComponent(location.hash).match(/^#(problem|monthly|manage|login)(?:-(.+))?$/), views = ["problem","monthly","manage","login"];
+  const v = data.signedOut && X?.[1] !== "problem" ? "login" : X && (X[1] === "problem" || X[1] === "login" || may(X[1])) ? X[1] : null;
+  document.body.classList.toggle("pub", v === "problem" || !!data.signedOut); for (const k of views) $(k + "-view").hidden = k !== v;
+  if (v) {
+    document.body.classList.remove("app", "rep"); for (const k of ["home","dev","tech","stock","app"]) $(k + "-view").hidden = true; $("ap-nav").hidden = true; $("tip").hidden = true; F.dataset.on = "";
+    for (const a of $("nav").children) a.hash === "#" + v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+    PAGE[v](X?.[2], moved === true); last = null; route.r = undefined; if (moved === true) { scrollTo(0, 0); $(v + "-view").querySelector("h1")?.focus({preventScroll:true}); } return;
+  }
+  const A = decodeURIComponent(location.hash).match(/^#app(?:-(printers|stock|reports|printer|report)(?:-(.+))?)?$/);
+  document.body.classList.toggle("app", !!A); $("app-view").hidden = !A || A[1] === "stock"; $("ap-nav").hidden = !A;
+  if (A && !may("tech")) { location.hash = "home"; return; }
+  if (A) {
+    F.dataset.on = ""; for (const v of ["home-view","dev-view","tech-view"]) $(v).hidden = true; $("stock-view").hidden = A[1] !== "stock"; $("tip").hidden = true;
+    drawApp(A[1] || "jobs", A[2], moved); if (moved === true) { scrollTo(0, 0); $(A[1] === "stock" ? "kt" : "ah")?.focus({preventScroll:true}); }
+    last = null; route.r = undefined; return;
+  }
+  document.body.classList.remove("rep");
+  const m = decodeURIComponent(location.hash).match(new RegExp(`^#printer-(.+?)(?:-(${Object.keys(MENU).join("|")}))?$`)), p = m && data.printers.find(p => String(p.id) === m[1]), tab = m?.[2] || "status";
+  const stk = location.hash === "#stock", rep = decodeURIComponent(location.hash).match(/^#report-(.+)$/), tech = may("tech") && (!!rep || location.hash === "#tech"), cur = stk ? "#stock" : tech ? "#tech" : "#home";
+  $("home-view").hidden = !!p || stk || tech; $("tech-view").hidden = !tech; $("dev-view").hidden = !p; $("stock-view").hidden = !stk;
+  for (const a of $("nav").children) a.hash === cur ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); $("tip").hidden = true;
+  if (p) drawDevice(p, tab); else if (stk) drawStock(); else if (tech) { drawTech(); if (rep && route.r !== rep[1]) choose(rep[1]); } else drawHome();
+  if (moved === true) { const same = p && last === p.id; if (!same) scrollTo(0, p || stk || tech ? 0 : route.y || 0); $(p ? same ? "pt" : "dt" : stk ? "kt" : tech ? "tt" : "ht").focus({preventScroll:true}); }
+  last = p ? p.id : null; route.r = rep?.[1];
+}
+
+function stale(msg) { $("stale").hidden = !msg; $("stale").firstElementChild.textContent = msg || ""; }
+/* Fill gaps, set aside retired printers and apply the settings and the person's role */
+const ALLOW = {admin:["home","stock","tech","monthly","manage"], technician:["home","stock","tech"], manager:["home","stock","monthly"]}, ROLE = {admin:"ICT office", technician:"Technician", manager:"Manager"};
+const may = k => (ALLOW[data?.user?.role] || ALLOW.manager).includes(k);
+function sync() {
+  data.all = data.all || data.printers; for (const p of data.all) for (const k of ["problems","toner","trays","daily","events","repairs","requests","months"]) p[k] ??= [];
+  data.printers = data.all.filter(p => !p.retired); LOW_PERCENT = Number(data.settings?.low_percent) || 10;
+  canStock = may("tech") && (!API_URL || !!STOCK_URL); canRepair = may("tech") && (!API_URL || !!REPAIR_URL);
+  for (const a of $("nav").children) a.hidden = !may(a.hash.slice(1));
+  $("me").innerHTML = data.signedOut ? "" : `<a href="#login">${esc(data.user?.name || "Account")}</a>`;
+}
+async function load() {
+  try {
+    if (API_URL) {
+      let r = await fetch(API_URL, {credentials:"same-origin"}); const out = r.status === 401 || r.status === 403;
+      if (out && PUBLIC_URL) r = await fetch(PUBLIC_URL); else if (out) r = null;
+      if (r && !r.ok) throw new Error(r.status); data = r ? await r.json() : {printers:[]}; data.signedOut = out;
+    } else data ??= sample();
+    sync(); if (data.signedOut) { stale(""); return route(); }
+    $("upd").textContent = `${plural(data.printers.length, "printer")}, checked ${ago(data.updated_at)} ago`;
+    const keep = $("loc").value; $("loc").innerHTML = '<option value="">All locations</option>' + [...new Set(data.printers.map(p => p.location))].sort().map(l => `<option>${esc(l)}</option>`).join(""); $("loc").value = keep; if ($("loc").selectedIndex < 0) $("loc").value = "";
+    route();
+    stale(API_URL && Date.now() - new Date(data.updated_at) > STALE_MINUTES * 6e4 ? `Readings are ${ago(data.updated_at)} old. The collector may have stopped.` : ""); flush();
+  } catch (e) { console.warn(e); stale(data ? "Can't reach the server. Showing the last readings received." : "Can't reach the server. Trying again every minute."); if (!data) $("grid").innerHTML = '<p class="none">No readings yet.</p>'; }
+}
+$("sample").hidden = !!API_URL;
+for (const [i, e] of [["q","input"],["loc","change"],["sort","change"]]) $(i).addEventListener(e, () => data && drawHome());
+$("seg").addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (b) { status = b.dataset.s; drawHome(); document.querySelector(`[data-s="${status}"]`).focus(); } });
+$("kq").addEventListener("input", () => data && drawStock()); $("kind").addEventListener("change", () => data && drawStock());
+$("kseg").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b) { kstatus = b.dataset.k; drawStock(); document.querySelector(`[data-k="${kstatus}"]`).focus(); } });
+$("grid").addEventListener("click", () => { route.y = scrollY; });
+document.addEventListener("click", e => { const m = e.target.closest("[data-move]"), b = e.target.closest("[data-done]"); if (m) stockForm(m.dataset.part, m.dataset.move);
+  if (b) { const id = b.dataset.done; b.disabled = true; done(id, true).then(() => say("Suggestion marked as done.", () => done(id, false)), () => { b.disabled = false; say("Not saved. Check the connection and try again."); }); } });
+addEventListener("hashchange", () => route(true));
+document.addEventListener("pointerover", e => { const t = e.target.closest?.("[data-tip]"), tip = $("tip"); if (!t) { tip.hidden = true; return; } tip.textContent = t.dataset.tip; tip.hidden = false; const b = t.getBoundingClientRect(), w = tip.offsetWidth;
+  tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, b.left + b.width / 2 - w / 2)) + "px"; tip.style.top = b.top - 38 + "px"; });
+load(); if (API_URL) setInterval(load, REFRESH_SECONDS * 1000);
+}
+</script>
+</body></html>
