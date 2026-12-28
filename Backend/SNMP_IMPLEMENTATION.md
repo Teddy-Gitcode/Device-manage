@@ -17,8 +17,7 @@ Celery Beat (Scheduler)
         └─→ Polls all active printers
             ├─→ Updates Printer model
             ├─→ Creates PrinterLog entries
-            ├─→ Updates PrinterDailyStat
-            └─→ Broadcasts WebSocket events
+            └─→ Updates PrinterDailyStat
 ```
 
 ## SNMP OIDs Reference
@@ -108,7 +107,6 @@ discover_printers.delay()
    - Updates `PrinterDailyStat` for today
    - Fetches supply levels (toner, drum, waste bin)
    - Creates `SupplyLevel` records
-   - Broadcasts WebSocket event (if status changed)
 
 **Error Handling**:
 - 3-second timeout per printer

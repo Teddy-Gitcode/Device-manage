@@ -2,7 +2,6 @@
 Django>=4.2,<6
 djangorestframework>=3.14,<4
 django-cors-headers>=4.3,<5
-django-environ>=0.11,<1
 dj-database-url>=2.1,<3
 psycopg2-binary>=2.9,<3
 asgiref>=3.7,<4
@@ -16,7 +15,3 @@ vine>=5.1,<6
 
 # SNMP (device discovery/polling)
 pysnmp>=7.1,<8
-
-# Utilities
-requests>=2.31,<3
-python-dotenv>=1.0,<2

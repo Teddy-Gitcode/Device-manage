@@ -35,8 +35,7 @@
 │  │ │ 1. Fetch data from PostgreSQL                    │     │   │
 │  │ │ 2. Execute SNMP requests (asyncio)               │     │   │
 │  │ │ 3. Update database (Printer, PrinterLog, etc.)   │     │   │
-│  │ │ 4. Broadcast WebSocket events (optional)         │     │   │
-│  │ │ 5. Return result to Redis                        │     │   │
+│  │ │ 4. Return result to Redis                        │     │   │
 │  │ └──────────────────────────────────────────────────┘     │   │
 │  └──────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────┘
@@ -132,9 +131,6 @@ poll_all_active_printers()
     │       │               │       ├─→ SNMP GET: prtMarkerSuppliesLevel
     │       │               │       └─→ SupplyLevel.objects.create(...)
     │       │               │
-    │       │               ├─→ STEP 8: WebSocket Broadcast
-    │       │               │   └─→ channel_layer.group_send(...)
-    │       │               │
     │       │               └─→ Return: {success, latency_ms, status}
     │       │
     │       └─→ Close SnmpEngine
@@ -190,7 +186,7 @@ Device Health Check
     │       └─→ elapsed >= 60s AND not in_alert_state?
     │           ├─→ printer.is_in_alert_state = True
     │           ├─→ Log: "CRITICAL: Printer {ip} Down for 60s"
-    │           └─→ Send critical alert (WebSocket/Email/Slack)
+    │           └─→ Send critical alert (email)
     │
     └─→ device_health != 5 (Recovered)?
         ├─→ printer.alert_triggered_at = None
@@ -275,38 +271,6 @@ _poll_single_printer(printer)
                     )
 ```
 
-## WebSocket Broadcasting Flow
-
-```
-_poll_single_printer(printer)
-    │
-    └─→ Status changed?
-        │
-        ├─→ Critical Down (after 60s cool-off)?
-        │   └─→ channel_layer.group_send("printers_status", {
-        │           "type": "printer_status_update",
-        │           "event": "critical_down",
-        │           "event_label": "CRITICAL: Printer Down",
-        │           ...printer data...
-        │       })
-        │       │
-        │       └─→ WebSocket Consumer
-        │           └─→ Broadcast to all connected browsers
-        │               └─→ HTMX updates UI (red badge, alert)
-        │
-        └─→ Normal status change?
-            └─→ channel_layer.group_send("printers_status", {
-                    "type": "printer_status_update",
-                    "event": "status_change",
-                    "event_label": "Status changed",
-                    ...printer data...
-                })
-                │
-                └─→ WebSocket Consumer
-                    └─→ Broadcast to all connected browsers
-                        └─→ HTMX updates UI (status badge)
-```
-
 ## Task Retry Flow
 
 ```
@@ -374,6 +338,5 @@ poll_all_active_printers() - 100 printers
 - **Celery Worker** executes tasks asynchronously
 - **Asyncio** enables concurrent SNMP requests (10 at a time)
 - **PostgreSQL** stores all printer data and logs
-- **WebSocket** broadcasts real-time updates to browsers
 - **Error Handling** ensures resilience with timeouts and retries
 - **SRE Alerting** prevents false alarms with 60s cool-off
