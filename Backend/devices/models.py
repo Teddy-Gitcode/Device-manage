@@ -388,6 +388,7 @@ class Consumable(models.Model):
         ordering = ["-updated_at"]
 
 
+# unused, drop later after a backup
 class PrintJob(models.Model):
     """Single print job captured from Windows Event ID 307 via the PowerShell agent."""
     printer       = models.ForeignKey(

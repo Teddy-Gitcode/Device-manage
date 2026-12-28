@@ -9,7 +9,6 @@ from .views import (
     PrinterLogViewSet,
     PrinterDailyStatViewSet,
     ConsumableViewSet,
-    PrintJobViewSet,
     AlertConfigView,
 )
 
@@ -18,7 +17,6 @@ router.register(r"printers",    PrinterViewSet,        basename="printer")
 router.register(r"logs",        PrinterLogViewSet,     basename="printerlog")
 router.register(r"daily-stats", PrinterDailyStatViewSet, basename="printerdailystat")
 router.register(r"consumables", ConsumableViewSet,     basename="consumable")
-router.register(r"print-jobs",  PrintJobViewSet,       basename="printjob")
 
 urlpatterns = [
     path("", include(router.urls)),
