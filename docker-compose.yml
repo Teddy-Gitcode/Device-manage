@@ -22,7 +22,7 @@ services:
     ports:
       - "6379:6379"
 
-  # 3. Python Backend (API, admin, WebSockets)
+  # 3. Python Backend (dashboard, API, admin)
   backend:
     build: ./Backend
     volumes:

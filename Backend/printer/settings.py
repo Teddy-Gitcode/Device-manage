@@ -29,14 +29,13 @@ SECRET_KEY = os.environ.get(
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'true').lower() not in ('false', '0', 'no')
 
-# In Docker (DATABASE_URL set), allow any host for API/WebSocket from browser
+# In Docker (DATABASE_URL set), allow any host so the dashboard and API work from other machines
 ALLOWED_HOSTS = ['*'] if os.environ.get('DATABASE_URL') else ['127.0.0.1', 'localhost']
 
 
 # Application definition
 
 INSTALLED_APPS = [
-    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -46,7 +45,6 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework.authtoken',
     'corsheaders',
-    'channels',
     'devices',
     'maintenance',
 ]
@@ -81,16 +79,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'printer.wsgi.application'
-ASGI_APPLICATION = 'printer.asgi.application'
 
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {
-            "hosts": [os.environ.get("REDIS_URL", "redis://redis:6379/0")],
-        },
-    },
-}
 
 
 # Database
