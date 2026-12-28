@@ -1,5 +1,5 @@
 """
-URL routing for the devices API and templates.
+URL routing for the devices API.
 """
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
@@ -11,10 +11,6 @@ from .views import (
     ConsumableViewSet,
     PrintJobViewSet,
     AlertConfigView,
-    dashboard_view,
-    printer_detail_view,
-    printer_list_partial,
-    notifications_partial,
 )
 
 router = DefaultRouter()
