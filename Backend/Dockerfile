@@ -17,5 +17,5 @@ COPY . /app/
 
 EXPOSE 8000
 
-# Start with Daphne for HTTP + WebSocket support
-CMD ["bash", "-c", "python manage.py migrate && daphne -b 0.0.0.0 -p 8000 printer.asgi:application"]
+# Apply migrations, then serve the WSGI app with gunicorn
+CMD ["bash", "-c", "python manage.py migrate && gunicorn printer.wsgi:application --bind 0.0.0.0:8000 --workers 3"]

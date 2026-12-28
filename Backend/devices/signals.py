@@ -69,7 +69,7 @@ def update_consumables_from_log(sender, instance, created, **kwargs):
                 "level_percent": supply.level_percent,
                 "current_level": supply.current_level,
                 "max_capacity": supply.max_capacity,
-                "installed_at": timezone.now() if was_created else None,
+                "installed_at": timezone.now(),  # defaults only apply to a new row
             }
         )
         

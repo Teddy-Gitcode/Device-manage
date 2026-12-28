@@ -13,14 +13,9 @@ __pycache__/
 dist/
 build/
 *.sqlite3
+Backend/db.sqlite3
 celerybeat-schedule
 celerybeat.pid
-
-# Node / Astro
-node_modules/
-.astro/
-dist/
-.cache/
 
 # OS
 .DS_Store

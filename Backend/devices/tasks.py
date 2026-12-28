@@ -15,14 +15,11 @@ import asyncio
 import logging
 import os
 import time
-from decimal import Decimal
 from typing import Optional, Dict, List, Tuple
 
 from celery import shared_task
 from asgiref.sync import sync_to_async
-from channels.layers import get_channel_layer
 from django.utils import timezone
-from django.db import transaction
 from pysnmp.hlapi.v3arch.asyncio import (
     SnmpEngine,
     CommunityData,
@@ -494,7 +491,6 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
     - Monitors supply levels (SRE: Saturation signal)
     - Implements 60s cool-off for Down alerts (SRE: Actionable alerting)
     - Updates Printer model, creates PrinterLog, updates DailyStat
-    - Broadcasts status changes via WebSocket (optional)
     
     Args:
         snmp_engine: PySNMP engine instance
@@ -727,8 +723,6 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
     # STEP 4: SRE Actionable Alerting (60s Cool-off for Down)
     # ========================================================================
     
-    should_send_critical_down = False
-    
     if device_health == 5:  # Down
         if printer.alert_triggered_at is None:
             # First time seeing Down status - start cool-off timer
@@ -742,7 +736,6 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
                 # Cool-off complete - send critical alert
                 printer.is_in_alert_state = True
                 update_fields.append("is_in_alert_state")
-                should_send_critical_down = True
                 logger.critical(f"CRITICAL: Printer {ip} has been Down for {elapsed:.0f}s")
                 await sync_to_async(send_printer_down_alert)(
                     printer.name or ip, ip, elapsed
@@ -849,8 +842,6 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
     # STEP 7: Fetch alert table every poll — detect jams / open covers
     # ========================================================================
 
-    channel_layer = get_channel_layer()
-
     try:
         alert_rows = await _walk_snmp_table(
             snmp_engine, ip, PrinterOIDs.ALERT_DESCRIPTION, timeout=SNMP_TIMEOUT
@@ -878,27 +869,6 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
                 log.status = "Cover Open"
                 upd.append("status")
             await sync_to_async(log.save)(update_fields=upd)
-
-        if (is_jam or is_cover_open) and channel_layer:
-            ws_event = "paper_jam" if is_jam else "cover_open"
-            ws_label = "Paper Jam" if is_jam else "Cover Open"
-            await channel_layer.group_send(
-                "printers_status",
-                {
-                    "type":            "printer_status_update",
-                    "printer_id":      printer.id,
-                    "printer_name":    printer.name or ip,
-                    "ip_address":      ip,
-                    "current_status":  printer.current_status,
-                    "device_health":   printer.device_health,
-                    "min_supply_percent": printer.min_supply_percent,
-                    "total_page_count":   printer.total_page_count,
-                    "last_polled_at":  now.isoformat() if now else None,
-                    "event":           ws_event,
-                    "event_label":     ws_label,
-                    "alert_messages":  current_alerts,
-                },
-            )
 
     # ── Cover open transition: only count the moment the cover first opens ────
     cover_just_opened = is_cover_open and not printer.last_cover_was_open
@@ -1107,60 +1077,7 @@ async def _poll_single_printer(snmp_engine: SnmpEngine, printer: Printer, force_
             logger.debug(f"Tray walk for {ip} failed: {e}")
 
     # ========================================================================
-    # STEP 9: WebSocket Broadcast — status changes and critical down
-    # ========================================================================
-
-    if channel_layer:
-        if should_send_critical_down:
-            # Send critical Down alert after cool-off
-            await channel_layer.group_send(
-                "printers_status",
-                {
-                    "type": "printer_status_update",
-                    "printer_id": printer.id,
-                    "printer_name": printer.name or ip,
-                    "ip_address": ip,
-                    "current_status": printer.current_status,
-                    "device_health": printer.device_health,
-                    "min_supply_percent": printer.min_supply_percent,
-                    "total_page_count": printer.total_page_count,
-                    "last_polled_at": now.isoformat() if now else None,
-                    "event": "critical_down",
-                    "event_label": "CRITICAL: Printer Down",
-                },
-            )
-        elif status_changed and printer.device_health != 5:
-            # Send normal status change (excluding Down - Down uses cool-off)
-            event_type_ws, event_label = "status_change", "Status changed"
-            
-            if printer.device_health == 3:
-                event_type_ws, event_label = "paper_jam", "Attention Needed"
-            elif printer.current_status == 4:
-                event_type_ws, event_label = "printing", "Printing"
-            elif printer.current_status == 5:
-                event_type_ws, event_label = "warming_up", "Warming Up"
-            elif printer.device_health == 2:
-                event_type_ws, event_label = "running", "Running"
-            
-            await channel_layer.group_send(
-                "printers_status",
-                {
-                    "type": "printer_status_update",
-                    "printer_id": printer.id,
-                    "printer_name": printer.name or ip,
-                    "ip_address": ip,
-                    "current_status": printer.current_status,
-                    "device_health": printer.device_health,
-                    "min_supply_percent": printer.min_supply_percent,
-                    "total_page_count": printer.total_page_count,
-                    "last_polled_at": now.isoformat() if now else None,
-                    "event": event_type_ws,
-                    "event_label": event_label,
-                },
-            )
-    
-    # ========================================================================
-    # STEP 10: Return Success
+    # STEP 9: Return Success
     # ========================================================================
     
     result["success"] = True
@@ -1239,7 +1156,6 @@ def poll_all_active_printers(self) -> str:
     3. Updates Printer model with latest data
     4. Creates PrinterLog entry for historical tracking
     5. Updates PrinterDailyStat for analytics
-    6. Broadcasts status changes via WebSocket (if Channels enabled)
     
     Scheduled: Every 5 minutes (see CELERY_BEAT_SCHEDULE in settings.py)
     
@@ -1266,21 +1182,6 @@ def poll_all_active_printers(self) -> str:
         logger.exception(f"Polling task failed: {e}")
         # Retry with exponential backoff
         raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
-
-
-@shared_task(name="devices.sync_magistrala")
-def sync_magistrala() -> str:
-    """Provision new printers in Magistrala and publish the fleet's current state."""
-    from . import magistrala
-    if not magistrala.enabled():
-        return "Magistrala bridge disabled"
-    try:
-        prov = magistrala.provision()
-    except Exception as e:
-        logger.warning(f"Magistrala provisioning failed: {e}")
-        return f"Magistrala unreachable: {e}"
-    pub = magistrala.publish_fleet()
-    return f"Magistrala: {prov['devices_total']} devices ({prov['devices_created']} new), {pub['published']} published, {pub['failed']} failed"
 
 
 # ============================================================================

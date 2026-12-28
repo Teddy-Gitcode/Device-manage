@@ -7,7 +7,7 @@ from typing import Optional
 
 from django.db.models import Sum
 
-from .models import Printer, PrinterLog, PrinterDailyStat, SupplyLevel
+from .models import Printer, PrinterLog, PrinterDailyStat
 
 
 def calculate_weekly_uptime(printer: Printer) -> Optional[float]:
