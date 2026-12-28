@@ -165,16 +165,6 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 30.0,  # 30 seconds
     },
 }
-# Magistrala bridge: mirror printer telemetry into a Magistrala workspace
-MG_ENABLED = os.environ.get("MG_ENABLED", "false").lower() == "true"
-MG_URL = os.environ.get("MG_URL", "http://localhost:8088")
-MG_USERNAME = os.environ.get("MG_USERNAME", "admin")
-MG_PASSWORD = os.environ.get("MG_PASSWORD", "")
-if MG_ENABLED:
-    CELERY_BEAT_SCHEDULE["sync-magistrala"] = {
-        "task": "devices.sync_magistrala",
-        "schedule": 30.0,
-    }
 
 if _discovery_enabled:
     CELERY_BEAT_SCHEDULE["discover-printers-daily"] = {
@@ -182,7 +172,7 @@ if _discovery_enabled:
         "schedule": crontab(hour=2, minute=0),  # 2 AM daily
     }
 
-# CORS - no browser frontend calls the API any more (the UI is Magistrala's)
+# CORS - the dashboard is served by Django itself (same origin), so no cross-origin access is needed
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = []
 CORS_ALLOW_CREDENTIALS = True

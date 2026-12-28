@@ -443,6 +443,7 @@ class AlertConfig(models.Model):
         return 'Alert configuration'
 
 
+# unused, drop later after a backup
 class MagistralaWorkspace(models.Model):
     """Singleton: the Magistrala workspace/channel/rule printer telemetry is published into."""
     tenant_id = models.CharField(max_length=64)
@@ -454,6 +455,7 @@ class MagistralaWorkspace(models.Model):
         return f"Magistrala workspace {self.tenant_id}"
 
 
+# unused, drop later after a backup
 class MagistralaDevice(models.Model):
     """Magistrala device identity for one printer; the key authenticates HTTP publishes."""
     printer = models.OneToOneField(Printer, on_delete=models.CASCADE, related_name="magistrala")
