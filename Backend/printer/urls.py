@@ -5,12 +5,14 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 
+from printer.views import dashboard
 from devices.views import (
     login_view, logout_view, me_view, change_password_view,
     register_view, users_list_view, user_create_view, user_detail_view,
 )
 
 urlpatterns = [
+    path("", dashboard, name="dashboard"),
     path("admin/", admin.site.urls),
     path("api/devices/", include("devices.urls")),
     path("api/auth/login/",    login_view,    name="api_login"),
